@@ -4,16 +4,17 @@
 
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, locales, localizeHref } from '#lib/paraglide/runtime.js';
-	import { dateFormat, getDate, shortDate } from '#lib/cv/helpers.js';
+	import { dateFormat } from '#lib/cv/helpers.js';
 	import Certificates from './components/first/Certificates.svelte';
+	import Formations from './components/first/Formations.svelte';
 	import Infos from './components/first/Infos.svelte';
-	import PersonalProjects from './components/first/PersonalProjects.svelte';
 	import Section from './components/first/Section.svelte';
 	import Skills from './components/first/Skills.svelte';
 	import H1 from './components/fonts/H1.svelte';
 	import PageNumber from './components/PageNumber.svelte';
 	import Entries from './components/second/Entries.svelte';
-	import type { CvEntry } from './components/second/Entry.svelte';
+	import Entry, { type CvEntry } from './components/second/Entry.svelte';
+	import ProjectEntry from './components/second/ProjectEntry.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -32,25 +33,13 @@
 		}))
 	);
 
-	// Most recent first
-	const formations = $derived<CvEntry[]>(
-		[...cv.formations]
-			.sort((a, b) => getDate(b.start).getTime() - getDate(a.start).getTime())
-			.map((formation) => ({
-				key: formation.name + formation.start,
-				date: shortDate(formation.start, formation.end),
-				title: [formation.name, formation.degree].filter(Boolean).join(' – '),
-				organization: formation.company,
-				tasks: formation.tasks,
-				projects: []
-			}))
-	);
-
-	// Index of the first entry on each page (client-side pagination). Jobs come
-	// first; formations always start on a new page.
+	// Index of the first item on each page (client-side pagination). Page 1 holds
+	// the education; personal projects come next on their own pages, then the jobs.
+	const projectPages = $state([0]);
 	const jobPages = $state([0]);
-	const formationPages = $state([0]);
-	const total = $derived(1 + jobPages.length + formationPages.length);
+	const hasProjects = $derived(cv.personalProjects.length > 0);
+	const projectPageCount = $derived(hasProjects ? projectPages.length : 0);
+	const total = $derived(1 + projectPageCount + jobPages.length);
 
 	const addPage = (pages: number[]) => (startIndex: number) => {
 		if (!pages.includes(startIndex)) pages.push(startIndex);
@@ -143,29 +132,38 @@
 				<Section title={m.cv_section_certificates()}>
 					<Certificates certificates={cv.certificates} />
 				</Section>
-				{#if cv.personalProjects.length > 0}
-					<Section title={m.cv_section_personal_projects()}>
-						<PersonalProjects projects={cv.personalProjects} />
-					</Section>
-				{/if}
+				<Section title={m.cv_section_formations()}>
+					<Formations formations={cv.formations} />
+				</Section>
 			</div>
 			<PageNumber page={1} {total} />
 		</div>
+		{#if hasProjects}
+			{#each projectPages as start, index (start)}
+				<div class="page">
+					<Entries
+						title={m.cv_section_personal_projects()}
+						items={cv.personalProjects}
+						key={(project) => project.name}
+						addPage={addPage(projectPages)}
+						{start}
+					>
+						{#snippet item(project)}
+							<ProjectEntry {project} />
+						{/snippet}
+					</Entries>
+					<PageNumber page={index + 2} {total} />
+				</div>
+			{/each}
+		{/if}
 		{#each jobPages as start, index (start)}
 			<div class="page">
-				<Entries title={m.cv_section_jobs()} entries={jobs} addPage={addPage(jobPages)} {start} />
-				<PageNumber page={index + 2} {total} />
-			</div>
-		{/each}
-		{#each formationPages as start, index (start)}
-			<div class="page">
-				<Entries
-					title={m.cv_section_formations()}
-					entries={formations}
-					addPage={addPage(formationPages)}
-					{start}
-				/>
-				<PageNumber page={jobPages.length + index + 2} {total} />
+				<Entries title={m.cv_section_jobs()} items={jobs} key={(job) => job.key} addPage={addPage(jobPages)} {start}>
+					{#snippet item(entry)}
+						<Entry {entry} />
+					{/snippet}
+				</Entries>
+				<PageNumber page={1 + projectPageCount + index + 1} {total} />
 			</div>
 		{/each}
 	</div>
