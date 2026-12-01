@@ -6,6 +6,9 @@
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
+
+	// "Site under construction" banner: set to true to show it again
+	const SHOW_CONSTRUCTION_BANNER = false;
 </script>
 
 <a
@@ -15,7 +18,7 @@
 >
 
 <div id="top" class="flex min-h-screen flex-col">
-	<ConstructionBanner />
+	{#if SHOW_CONSTRUCTION_BANNER}<ConstructionBanner />{/if}
 	<SiteHeader />
 	<main id="contenu" class="flex-1">
 		{@render children()}
