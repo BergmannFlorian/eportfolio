@@ -15,13 +15,13 @@ import type {
 	ApiSkills
 } from '#lib/api/types.js';
 import type { HomeContent, HomeJob, PersonalProject, SiteContact, SiteImage } from '#lib/content/types.js';
-import type { RatedCategory, RatedSkill } from '#lib/cv/skills.js';
+import type { RatedCategory } from '#lib/cv/skills.js';
 import type { Formation, Job, Project as CvProject, PublicCV, SkillCatalog, SkillRefs } from '#lib/cv/types.js';
 import { m } from '#lib/paraglide/messages.js';
 import { baseLocale, type Locale } from '#lib/paraglide/runtime.js';
 import { mediaUrl } from '#lib/server/media/storage.js';
 import { loadPortfolio, type Experience, type Portfolio, type ProjectKind } from './portfolio.js';
-import { rateSkills, type RatableSkill, type SkillUse } from './skills.js';
+import { personalOnlySkillIds } from './skills.js';
 
 export { clearContentCache } from './portfolio.js';
 
@@ -81,57 +81,27 @@ function cvSkillIds(portfolio: Portfolio): Set<number> {
 // ─── Skill levels ───────────────────────────────────────────────────────────
 
 /**
- * Recency level of every skill used in an experience (jobs first, then education).
- * Personal projects come last: an online or in-progress project counts as used
- * today, an archived one until the end of its year.
+ * Columns of the CV skills table: the skills shown on the CV that have a level (chosen
+ * by the owner), in the order of the catalog.
  */
-function rateAllSkills(portfolio: Portfolio, now = new Date()): RatedCategory[] {
+function rateAllSkills(portfolio: Portfolio): RatedCategory[] {
 	const shown = cvSkillIds(portfolio);
-	const skills: RatableSkill[] = portfolio.skills
-		.filter((skill) => shown.has(skill.id))
-		.map((skill) => ({ id: skill.id, name: skill.name, category: categoryCode(portfolio, skill.categoryId) ?? '' }));
-	const categories = cvCategories(portfolio);
-	const rated = rateSkills(
-		skillUses(portfolio, now),
-		skills,
-		categories.map((category) => category.code),
-		now
-	);
-	return categories.map((category) => ({ code: category.code, name: category.name, skills: rated[category.code] }));
+	const personalOnly = personalOnlySkillIds(portfolio.experiences, portfolio.projects);
+	return cvCategories(portfolio).map((category) => ({
+		code: category.code,
+		name: category.name,
+		skills: portfolio.skills.flatMap((skill) =>
+			skill.categoryId === category.id && shown.has(skill.id) && skill.level
+				? [{ name: skill.name, level: skill.level, personalOnly: personalOnly.has(skill.id) }]
+				: []
+		)
+	}));
 }
 
-/** Uses of the skills, rated by rateSkills: experiences (jobs first), then personal projects */
-function skillUses(portfolio: Portfolio, now: Date): SkillUse[] {
-	const today = now.toISOString().slice(0, 10);
-	const experiences = [
-		...portfolio.experiences.filter((experience) => experience.kind === 'job'),
-		...portfolio.experiences.filter((experience) => experience.kind !== 'job')
-	].map((experience) => ({ end: experience.end ?? today, skillIds: experience.skillIds, personal: false }));
-	const projects = portfolio.projects
-		.filter((project) => project.experienceId === null)
-		.flatMap((project) => {
-			const current = project.status === 'online' || project.status === 'in_progress';
-			const end = current ? today : project.year ? `${project.year}-12-31` : null;
-			return end ? [{ end, skillIds: project.skillIds, personal: true }] : [];
-		});
-	return [...experiences, ...projects];
-}
-
-/**
- * Level of every skill, shown on the CV or not, for the skill editor (null: never used).
- * Same computation as the CV, read from the base locale.
- */
-export async function getSkillLevels(now = new Date()): Promise<Map<number, Omit<RatedSkill, 'name'>>> {
+/** Skills used only in personal projects, for the skill editor */
+export async function getPersonalOnlySkillIds(): Promise<Set<number>> {
 	const portfolio = await loadPortfolio(baseLocale);
-	// One pseudo-category per skill: names may repeat across categories
-	const skills = portfolio.skills.map((skill) => ({ id: skill.id, name: skill.name, category: String(skill.id) }));
-	const rated = rateSkills(skillUses(portfolio, now), skills, skills.map((skill) => skill.category), now);
-	const levels = new Map<number, Omit<RatedSkill, 'name'>>();
-	for (const skill of portfolio.skills) {
-		const [entry] = rated[String(skill.id)];
-		if (entry) levels.set(skill.id, { level: entry.level, personalOnly: entry.personalOnly });
-	}
-	return levels;
+	return personalOnlySkillIds(portfolio.experiences, portfolio.projects);
 }
 
 /** Uploaded image with its description, or null when there is none. */

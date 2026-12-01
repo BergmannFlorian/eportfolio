@@ -232,7 +232,7 @@ describe('/api/v1/projects', () => {
 });
 
 describe('/api/v1/skills', () => {
-	it('returns every category with recency levels and the stack', async () => {
+	it('returns every category with the chosen levels and the stack', async () => {
 		const { body } = await call<ApiSkills>(getSkills, '/api/v1/skills?lang=en');
 		expect(body.stack).toEqual(['TypeScript', 'SvelteKit']);
 		// The categories shown on the CV, in order (business is not)
@@ -241,7 +241,7 @@ describe('/api/v1/skills', () => {
 
 		const skills = body.categories.flatMap((c) => c.skills);
 		for (const skill of skills) expect(SKILL_LEVELS).toContain(skill.level);
-		// Used in the ongoing job → top; only used until 2012 → bottom
+		// Levels of the fixtures
 		expect(skills.find((s) => s.name === 'TypeScript')?.level).toBe('top');
 		expect(skills.find((s) => s.name === 'Cobol')?.level).toBe('bottom');
 	});

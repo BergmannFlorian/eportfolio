@@ -9,9 +9,10 @@
 
 	/**
 	 * Skill catalog as a table, like the CV: one column per category, one row per CV level
-	 * (computed from the dates of use, shown only), one card per skill. Cards are dragged
-	 * by their handle to another place of their row, which sets their order and category;
-	 * on the handle, the arrow keys do the same (↑ ↓ within the cell, ← → to the next column).
+	 * (plus "no level": left out of the CV table), one card per skill. Cards are dragged by
+	 * their handle to another cell, which sets their order, category and level; on the
+	 * handle, the arrow keys do the same (↑ ↓ within the column, across the rows at the
+	 * cell edges; ← → to the next column).
 	 */
 	/** context / triggerLabel: when opened from another page (the CV toolbar) */
 	let {
@@ -23,25 +24,21 @@
 	let board = $state<HTMLElement>();
 
 	type Slot = { c: number; i: number };
+	/** Where a card goes: insertion index in a column, and the row (level) */
+	type Target = Slot & { level: SkillLevel | null };
 	/** Card whose handle is pressed: only that card is draggable */
 	let armed = $state<SkillEdit | null>(null);
 	let dragged = $state<Slot | null>(null);
 	/** Insertion index while dragging, and where to draw it: next to a card, or at the cell end */
-	let target = $state<(Slot & { card: number; after: boolean }) | null>(null);
+	let target = $state<(Target & { card: number; after: boolean }) | null>(null);
 
 	type Row = { level: SkillLevel | null; label: () => string };
-	const levelRows: Row[] = [
+	const rows: Row[] = [
 		{ level: 'top', label: () => m.cv_level_top() },
 		{ level: 'mid', label: () => m.cv_level_mid() },
-		{ level: 'bottom', label: () => m.cv_level_bottom() }
+		{ level: 'bottom', label: () => m.cv_level_bottom() },
+		{ level: null, label: () => m.edit_skill_level_none() }
 	];
-	const unusedRow: Row = { level: null, label: () => m.edit_skill_level_none() };
-	// "Not used yet" only when needed (e.g. a new skill)
-	const rows = $derived(
-		data?.categories.some((category) => category.skills.some((skill) => skill.level === null))
-			? [...levelRows, unusedRow]
-			: levelRows
-	);
 
 	const newSkill = (): SkillEdit => ({
 		id: null,
@@ -72,12 +69,17 @@
 		return cards.length > 0 ? cards[cards.length - 1].i + 1 : category.skills.length;
 	}
 
-	const draggedLevel = () => (dragged && data ? data.categories[dragged.c].skills[dragged.i]?.level : undefined);
+	/** Start of a cell: before its first card, or at the end of the column */
+	function startOfCell(category: SkillCategoryEdit, level: SkillLevel | null): number {
+		const cards = cardsOf(category, level);
+		return cards.length > 0 ? cards[0].i : category.skills.length;
+	}
 
-	/** Moves a skill to `to` (insertion index, counted before the move) */
-	function moveSkill(from: Slot, to: Slot): Slot | null {
+	/** Moves a skill to `to` (insertion index, counted before the move), with its level */
+	function moveSkill(from: Slot, to: Target): Slot | null {
 		if (!data) return null;
 		const [skill] = data.categories[from.c].skills.splice(from.i, 1);
+		skill.level = to.level;
 		const index = from.c === to.c && from.i < to.i ? to.i - 1 : to.i;
 		data.categories[to.c].skills.splice(index, 0, skill);
 		return { c: to.c, i: index };
@@ -95,31 +97,37 @@
 		const level = columns[c].skills[i].level;
 		const cell = cardsOf(columns[c], level).map((card) => card.i);
 		const position = cell.indexOf(i);
-		let to: Slot | null = null;
-		if (event.key === 'ArrowUp' && position > 0) to = { c, i: cell[position - 1] };
-		else if (event.key === 'ArrowDown' && position < cell.length - 1) to = { c, i: cell[position + 1] + 1 };
-		else if (event.key === 'ArrowLeft' && c > 0) to = { c: c - 1, i: endOfCell(columns[c - 1], level) };
-		else if (event.key === 'ArrowRight' && c < columns.length - 1) to = { c: c + 1, i: endOfCell(columns[c + 1], level) };
+		const row = rows.findIndex((entry) => entry.level === level);
+		const above = rows[row - 1]?.level;
+		const below = rows[row + 1]?.level;
+		let to: Target | null = null;
+		if (event.key === 'ArrowUp' && position > 0) to = { c, i: cell[position - 1], level };
+		else if (event.key === 'ArrowUp' && above !== undefined) to = { c, i: endOfCell(columns[c], above), level: above };
+		else if (event.key === 'ArrowDown' && position < cell.length - 1) to = { c, i: cell[position + 1] + 1, level };
+		else if (event.key === 'ArrowDown' && below !== undefined) to = { c, i: startOfCell(columns[c], below), level: below };
+		else if (event.key === 'ArrowLeft' && c > 0) to = { c: c - 1, i: endOfCell(columns[c - 1], level), level };
+		else if (event.key === 'ArrowRight' && c < columns.length - 1)
+			to = { c: c + 1, i: endOfCell(columns[c + 1], level), level };
 		if (!to) return;
 		event.preventDefault();
 		focusHandle(moveSkill({ c, i }, to));
 	}
 
-	// A card only goes to a cell of its own row: the level comes from the dates, not the table
+	// The row a card is dropped in sets its level
 	function onCardDragOver(event: DragEvent, c: number, i: number, level: SkillLevel | null) {
-		if (!dragged || draggedLevel() !== level) return;
+		if (!dragged) return;
 		event.preventDefault();
 		event.stopPropagation();
 		const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
 		const after = event.clientY > box.top + box.height / 2;
-		target = { c, i: after ? i + 1 : i, card: i, after };
+		target = { c, i: after ? i + 1 : i, level, card: i, after };
 	}
 
 	function onCellDragOver(event: DragEvent, c: number, level: SkillLevel | null) {
-		if (!dragged || !data || draggedLevel() !== level) return;
+		if (!dragged || !data) return;
 		event.preventDefault();
 		// Outside the cards: at the end of the cell
-		target = { c, i: endOfCell(data.categories[c], level), card: -1, after: false };
+		target = { c, i: endOfCell(data.categories[c], level), level, card: -1, after: false };
 	}
 
 	function onDrop(event: DragEvent) {
@@ -263,7 +271,7 @@
 							aria-label="{categoryName(category)} · {row.label()}"
 							ondragover={(event) => onCellDragOver(event, c, row.level)}
 							ondrop={onDrop}
-							class="flex min-h-14 flex-col gap-2 p-2 {target?.c === c && draggedLevel() === row.level
+							class="flex min-h-14 flex-col gap-2 p-2 {target?.c === c && target.level === row.level
 								? 'bg-accent/8'
 								: 'bg-bg'}"
 						>
@@ -351,14 +359,14 @@
 									<div aria-hidden="true" class={marker}></div>
 								{/if}
 							{/each}
-							{#if target?.c === c && target.card === -1 && draggedLevel() === row.level}
+							{#if target?.c === c && target.card === -1 && target.level === row.level}
 								<div aria-hidden="true" class={marker}></div>
 							{/if}
 						</div>
 					{/each}
 				{/each}
 
-				<!-- Footer row: new skills start "not used yet" -->
+				<!-- Footer row: new skills start without a level -->
 				<div class={rowHeader}></div>
 				{#each data.categories as category, c (category)}
 					<div class="bg-surface p-2">

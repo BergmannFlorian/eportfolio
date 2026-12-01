@@ -50,8 +50,7 @@ describe('skills section', () => {
 			{ fr: 'Métier', en: 'Business' }
 		]);
 		expect(categories[0].skills).toEqual([
-			// Project 3, experiences 1 and 3
-			// Levels as on the CV: ongoing job, education ended in 2022, job ended in 2012
+			// Project 3, experiences 1 and 3; levels from the fixtures
 			{ id: 1, name: 'TypeScript', inStack: true, onSite: true, onCv: true, uses: 3, level: 'top', personalOnly: false },
 			{ id: 2, name: 'SQL', inStack: false, onSite: true, onCv: true, uses: 1, level: 'mid', personalOnly: false },
 			{ id: 3, name: 'Cobol', inStack: false, onSite: false, onCv: true, uses: 1, level: 'bottom', personalOnly: false }
@@ -81,6 +80,28 @@ describe('skills section', () => {
 		expect(home.stack).toEqual(['Cobol', 'SvelteKit', 'Svelte']);
 		// The English name is empty: falls back to French
 		expect(home.skills.map((group) => group.title)).toEqual(['Languages', 'Bibliothèques']);
+	});
+
+	it('saves the CV level chosen for each skill, none leaving it out of the CV', async () => {
+		const data = await readSection('skills');
+		const [typescript, sql, cobol] = data.categories[0].skills;
+		typescript.level = 'mid';
+		sql.level = null;
+		cobol.level = 'top';
+		await save(data);
+
+		expect((await readSection('skills')).categories[0].skills.map((skill) => skill.level)).toEqual(['mid', null, 'top']);
+		clearContentCache();
+		const { getCV } = await import('#lib/server/content/index.js');
+		const [langs] = (await getCV('en')).levels;
+		expect(langs.skills).toEqual([
+			{ name: 'TypeScript', level: 'mid', personalOnly: false },
+			{ name: 'Cobol', level: 'top', personalOnly: false }
+		]);
+
+		const invalid = structuredClone(data);
+		(invalid.categories[0].skills[0] as { level: unknown }).level = 'expert';
+		expect(() => parseSection('skills', invalid)).toThrow(EditError);
 	});
 
 	it('removes a deleted skill from the projects and experiences using it', async () => {
@@ -136,8 +157,8 @@ describe('skills section', () => {
 		const { levels } = await getCV('en');
 		// One CV column per category on the CV, in order; Git is off the CV
 		expect(levels.map((column) => [column.name, column.skills.map((skill) => skill.name)])).toEqual([
-			// Jobs first, then education (SQL)
-			['Languages', ['TypeScript', 'Cobol', 'SQL']],
+			// In the order of the catalog
+			['Languages', ['TypeScript', 'SQL', 'Cobol']],
 			['Libraries', ['SvelteKit']],
 			['Frameworks', []],
 			['Tools', []]

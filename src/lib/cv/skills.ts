@@ -1,8 +1,6 @@
 /**
- * Skill level from how recently the skill was used:
- * `top` = recent, `mid` = a few years ago, `bottom` = long ago.
- * Computed server-side (src/lib/server/content/skills.ts) and shared by the
- * /cv page and the API.
+ * CV level of a skill, chosen by the owner (skill.level): `top` = experienced,
+ * `mid` = proficient, `bottom` = familiar. Shared by the /cv page and the API.
  */
 export type SkillLevel = 'top' | 'mid' | 'bottom';
 

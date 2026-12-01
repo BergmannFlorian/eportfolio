@@ -62,12 +62,13 @@ INSERT INTO skill_category_i18n (skill_category_id, locale, name) VALUES
 	(3, 'fr', 'Outils'), (3, 'en', 'Tools'),
 	(4, 'fr', 'Métier'), (4, 'en', 'Business');
 
-INSERT INTO skill (id, category_id, name, in_stack, on_site, position) VALUES
-	(1, 1, 'TypeScript', 1, 1, 1),
-	(2, 1, 'SQL', 0, 1, 2),
-	(3, 1, 'Cobol', 0, 0, 3),
-	(4, 2, 'SvelteKit', 1, 1, 1),
-	(5, 3, 'Git', 0, 1, 1);
+-- CV levels chosen by the owner (NULL: left out of the CV table)
+INSERT INTO skill (id, category_id, name, in_stack, on_site, level, position) VALUES
+	(1, 1, 'TypeScript', 1, 1, 'top', 1),
+	(2, 1, 'SQL', 0, 1, 'mid', 2),
+	(3, 1, 'Cobol', 0, 0, 'bottom', 3),
+	(4, 2, 'SvelteKit', 1, 1, 'top', 1),
+	(5, 3, 'Git', 0, 1, 'top', 1);
 
 INSERT INTO organization (id, name, website) VALUES
 	(1, 'Acme SA', 'https://acme.example.com'),

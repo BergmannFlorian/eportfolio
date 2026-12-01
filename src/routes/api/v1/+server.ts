@@ -19,7 +19,7 @@ const index: ApiIndex = {
 			description: 'Projects with tasks and details',
 			query: { featured: 'true | false' }
 		},
-		{ path: '/api/v1/skills', description: 'Skills by category with a recency level' },
+		{ path: '/api/v1/skills', description: 'Skills by category with a level' },
 		{ path: '/api/v1/certificates', description: 'Certifications' },
 		{ path: '/api/v1/cv', description: 'Full public CV in one call (same data as the /cv page)' }
 	]

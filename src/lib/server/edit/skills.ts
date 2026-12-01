@@ -1,7 +1,8 @@
 /**
  * Skill catalog edited from the home page ("Stack" band and "Skills" section) and its
  * structure: categories can be added, renamed, reordered and removed once empty; both
- * categories and skills choose whether they appear on the CV. Category codes stay stable
+ * categories and skills choose whether they appear on the CV, skills their CV level (the
+ * row of the CV skills table, chosen by the owner). Category codes stay stable
  * (the API exposes them); a new category gets one from its French name. Skills keep their
  * ids, referenced by projects and experiences; deleting one also removes it from them
  * (ON DELETE CASCADE).
@@ -9,7 +10,8 @@
 
 import { EDIT_LIMITS as MAX, type EditSections, type SkillCategoryEdit, type SkillEdit } from '#lib/content/edit.js';
 import { locales } from '#lib/paraglide/runtime.js';
-import { getSkillLevels } from '#lib/server/content/index.js';
+import { SKILL_LEVELS, type SkillLevel } from '#lib/cv/skills.js';
+import { getPersonalOnlySkillIds } from '#lib/server/content/index.js';
 import { writeQuery, writeTransaction, type Transaction } from '#lib/server/db/index.js';
 import {
 	EditError,
@@ -44,9 +46,16 @@ async function newCode(tx: Transaction, name: string): Promise<string> {
 	return code;
 }
 
+/** A CV level, or null (not in the CV skills table) */
+function level(value: unknown, what: string): SkillLevel | null {
+	if (value === null || value === undefined) return null;
+	if (typeof value === 'string' && (SKILL_LEVELS as readonly string[]).includes(value)) return value as SkillLevel;
+	throw new EditError(`${what}: invalid level`);
+}
+
 const skills: SectionHandler<EditSections['skills']> = {
 	async read() {
-		const [categories, names, rows, levels] = await Promise.all([
+		const [categories, names, rows, personalOnly] = await Promise.all([
 			writeQuery<{ id: number; code: string; on_cv: number }>(
 				'SELECT id, code, on_cv FROM skill_category ORDER BY position, id'
 			),
@@ -58,15 +67,15 @@ const skills: SectionHandler<EditSections['skills']> = {
 				in_stack: number;
 				on_site: number;
 				on_cv: number;
+				level: SkillLevel | null;
 				uses: number;
 			}>(
-				`SELECT s.id, s.category_id, s.name, s.in_stack, s.on_site, s.on_cv,
+				`SELECT s.id, s.category_id, s.name, s.in_stack, s.on_site, s.on_cv, s.level,
 					(SELECT COUNT(*) FROM project_skill ps WHERE ps.skill_id = s.id)
 					+ (SELECT COUNT(*) FROM experience_skill es WHERE es.skill_id = s.id) AS uses
 				FROM skill s ORDER BY s.position, s.id`
 			),
-			// Same levels as the CV, to group the cards of the editor
-			getSkillLevels()
+			getPersonalOnlySkillIds()
 		]);
 		const namesById = byParent(names, 'skill_category_id');
 		return {
@@ -85,8 +94,8 @@ const skills: SectionHandler<EditSections['skills']> = {
 							onSite: Number(skill.on_site) === 1,
 							onCv: Number(skill.on_cv) === 1,
 							uses: Number(skill.uses),
-							level: levels.get(skill.id)?.level ?? null,
-							personalOnly: levels.get(skill.id)?.personalOnly ?? false
+							level: skill.level,
+							personalOnly: personalOnly.has(skill.id)
 						}))
 				})
 			)
@@ -107,7 +116,7 @@ const skills: SectionHandler<EditSections['skills']> = {
 						onSite: bool(skill.onSite, `${what}.onSite`),
 						onCv: bool(skill.onCv, `${what}.onCv`),
 						uses: 0,
-						level: null,
+						level: level(skill.level, `${what}.level`),
 						personalOnly: false
 					};
 				});
@@ -189,15 +198,15 @@ const skills: SectionHandler<EditSections['skills']> = {
 					}
 				}
 				for (const [i, skill] of category.skills.entries()) {
-					const values = [categoryId, skill.name, skill.inStack, skill.onSite, skill.onCv, i + 1];
+					const values = [categoryId, skill.name, skill.inStack, skill.onSite, skill.onCv, skill.level, i + 1];
 					if (skill.id === null) {
 						await tx.query(
-							'INSERT INTO skill (category_id, name, in_stack, on_site, on_cv, position) VALUES (?, ?, ?, ?, ?, ?)',
+							'INSERT INTO skill (category_id, name, in_stack, on_site, on_cv, level, position) VALUES (?, ?, ?, ?, ?, ?, ?)',
 							values
 						);
 					} else {
 						await tx.query(
-							'UPDATE skill SET category_id = ?, name = ?, in_stack = ?, on_site = ?, on_cv = ?, position = ? WHERE id = ?',
+							'UPDATE skill SET category_id = ?, name = ?, in_stack = ?, on_site = ?, on_cv = ?, level = ?, position = ? WHERE id = ?',
 							[...values, skill.id]
 						);
 					}

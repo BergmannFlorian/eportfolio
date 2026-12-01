@@ -82,7 +82,7 @@ On the first start, [`db/docker/init.sh`](db/docker/init.sh) loads `db/schema.sq
 
 - [`src/routes/api/v1/api.test.ts`](src/routes/api/v1/api.test.ts): status codes, headers, locale resolution and fallback, filters, stable ids, links between resources, absence of private data, JSON 500 when the database is down.
 - [`src/lib/server/content/content.test.ts`](src/lib/server/content/content.test.ts): home page data and the CV page format.
-- [`src/lib/server/content/skills.test.ts`](src/lib/server/content/skills.test.ts): skill recency levels.
+- [`src/lib/server/content/skills.test.ts`](src/lib/server/content/skills.test.ts): skills used only in personal projects.
 - [`src/lib/server/auth/auth.test.ts`](src/lib/server/auth/auth.test.ts): password hashing, TOTP (RFC 6238 vectors, drift, replay), login flow, lockout, hashed session ids.
 
 The deploy workflow starts a MariaDB service and runs the tests before building.
@@ -180,7 +180,7 @@ Public, read-only JSON API served by the same Node server, under `/api/v1`. All 
 | `/api/v1/profile` | | Contact, age, bio, about, `photo` (uploaded portrait `{ url, alt }` or null), social links, facts, spoken languages, hobbies |
 | `/api/v1/experiences` | `kind=job\|education` | Jobs and education with ISO dates, tasks, skills, linked project ids and `organizationLogo` |
 | `/api/v1/projects` | `featured=true\|false` | Projects sorted by `position` (display order, 1 = first), with tasks, details, technologies, `kind` (`website`, `script`, `app`), `year`, `status`, `hosting`, `snippet`, `image`, `imageAlt` and `longDescription` (or null) (`featured` = shown on the home page; personal projects have `experienceId: null`) |
-| `/api/v1/skills` | | Skills of the CV by category (the CV columns, in order; `code` is `langs`, `libs`, `tools` or the code of a category added on the site) with a recency level (`top` < 2 years, `mid`, `bottom` > 5 years; computed from experiences and personal projects, `personalOnly` when only used in personal projects) and the "Stack" list |
+| `/api/v1/skills` | | Skills of the CV by category (the CV columns, in order; `code` is `langs`, `libs`, `tools` or the code of a category added on the site) with a level (`top`, `mid`, `bottom`, chosen in the skills dialog; skills without one are left out; `personalOnly` when only used in personal projects) and the "Stack" list |
 | `/api/v1/certificates` | | Certifications with ISO dates |
 | `/api/v1/cv` | | Full public CV in one call (same data as the `/cv` page; `levels` is the ordered list of CV skill columns `{ code, name, skills }`, `skills` the CV skill names per category code) |
 

@@ -304,6 +304,7 @@ CREATE TABLE IF NOT EXISTS skill (
 	in_stack    BOOLEAN      NOT NULL DEFAULT FALSE, -- home page "Stack" band
 	on_site     BOOLEAN      NOT NULL DEFAULT FALSE, -- home page "Skills" chips
 	on_cv       BOOLEAN      NOT NULL DEFAULT TRUE,  -- CV skills table and project technologies
+	level       ENUM('top', 'mid', 'bottom') NULL,  -- row of the CV skills table, NULL: not in it
 	position    SMALLINT     NOT NULL DEFAULT 0,
 	PRIMARY KEY (id),
 	UNIQUE KEY uq_skill_category_name (category_id, name),

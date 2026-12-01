@@ -111,7 +111,7 @@ export interface SkillEdit {
 	onCv: boolean;
 	/** Projects and experiences using it (read only, lost on deletion) */
 	uses: number;
-	/** CV level from the dates of its uses, null when never used (read only) */
+	/** Row of the CV skills table, null: not in it */
 	level: SkillLevel | null;
 	/** Only used in personal projects (read only) */
 	personalOnly: boolean;

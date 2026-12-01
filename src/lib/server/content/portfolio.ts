@@ -1,4 +1,5 @@
 import { cefrPercent, levelText } from '#lib/content/cefr.js';
+import type { SkillLevel } from '#lib/cv/skills.js';
 import { m } from '#lib/paraglide/messages.js';
 import { query } from '#lib/server/db/index.js';
 import { baseLocale, type Locale } from '#lib/paraglide/runtime.js';
@@ -35,7 +36,16 @@ export interface Portfolio {
 	/** In display order; onCv: a column of the CV skills table */
 	categories: { id: number; code: string; name: string; onCv: boolean }[];
 	/** In display order (category, then skill); onCv: on the CV when its category is too */
-	skills: { id: number; categoryId: number; name: string; inStack: boolean; onSite: boolean; onCv: boolean }[];
+	skills: {
+		id: number;
+		categoryId: number;
+		name: string;
+		inStack: boolean;
+		onSite: boolean;
+		onCv: boolean;
+		/** Row of the CV skills table, null: not in it */
+		level: SkillLevel | null;
+	}[];
 	experiences: Experience[];
 	/** All projects, including personal ones not tied to an experience */
 	projects: (Project & { experienceId: number | null })[];
@@ -161,8 +171,16 @@ async function fetchPortfolio(locale: Locale): Promise<Portfolio> {
 				ORDER BY c.position, c.id`,
 				l
 			),
-			query<{ id: number; category_id: number; name: string; in_stack: number; on_site: number; on_cv: number }>(
-				`SELECT s.id, s.category_id, s.name, s.in_stack, s.on_site, s.on_cv
+			query<{
+				id: number;
+				category_id: number;
+				name: string;
+				in_stack: number;
+				on_site: number;
+				on_cv: number;
+				level: SkillLevel | null;
+			}>(
+				`SELECT s.id, s.category_id, s.name, s.in_stack, s.on_site, s.on_cv, s.level
 				FROM skill s JOIN skill_category c ON c.id = s.category_id
 				ORDER BY c.position, c.id, s.position, s.id`
 			)
@@ -317,7 +335,8 @@ async function fetchPortfolio(locale: Locale): Promise<Portfolio> {
 			name: s.name,
 			inStack: bool(s.in_stack),
 			onSite: bool(s.on_site),
-			onCv: bool(s.on_cv)
+			onCv: bool(s.on_cv),
+			level: s.level
 		})),
 		experiences: experiences.map((e) => ({
 			id: e.id,
