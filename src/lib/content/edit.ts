@@ -34,7 +34,7 @@ export interface LanguageEdit {
 	code: string;
 	/** Language name, shared by every person speaking it */
 	name: Localized;
-	/** CEFR level; the level bar of the site follows it (src/lib/content/cefr.ts) */
+	/** CEFR level, shown after the level; the API percent follows it (src/lib/content/cefr.ts) */
 	cefr: CefrLevel | '';
 	/** Level shown on the site and the CV, e.g. 'Courant (B2)' */
 	level: Localized;
@@ -72,6 +72,8 @@ export interface ProjectEdit {
 	/** Key points of the personal projects page */
 	details: Localized[];
 	skillIds: number[];
+	/** Version of a technology for this project, by skill id ("Symfony" + "7") */
+	skillVersions: Record<number, string>;
 }
 
 /** Choices of the project editor, sent with the project (ignored when saving) */
@@ -152,6 +154,8 @@ export interface ExperienceEdit {
 	degree: Localized;
 	tasks: Localized[];
 	skillIds: number[];
+	/** Version of a skill for this experience, by skill id */
+	skillVersions: Record<number, string>;
 }
 
 export interface ExperienceOptions {
@@ -245,6 +249,8 @@ export const EDIT_LIMITS = {
 	/** Technologies of a project, skills of a category */
 	skills: 100,
 	skillName: 100,
+	/** Version of a skill in a project or an experience ("7", "2 / 3") */
+	skillVersion: 30,
 	categoryName: 100,
 	experienceTitle: 255,
 	organizationName: 255,

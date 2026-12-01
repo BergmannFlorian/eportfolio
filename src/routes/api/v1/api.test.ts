@@ -160,7 +160,12 @@ describe('/api/v1/experiences', () => {
 			end: null,
 			organization: 'Acme SA',
 			tasks: ['Développer des API', 'Maintenir des sites'],
-			skills: ['TypeScript', 'SvelteKit', 'Git'],
+			skills: ['TypeScript', 'SvelteKit 1 / 2', 'Git'],
+			technologies: [
+				{ name: 'TypeScript', version: null },
+				{ name: 'SvelteKit', version: '1 / 2' },
+				{ name: 'Git', version: null }
+			],
 			projectIds: ['acme-shop']
 		});
 	});
@@ -206,11 +211,12 @@ describe('/api/v1/projects', () => {
 			experienceId: 'job-acme-sa-2023-01',
 			tasks: ['Development'],
 			details: ['SvelteKit, TypeScript'],
-			skills: ['SvelteKit']
+			skills: ['SvelteKit 2'],
+			technologies: [{ name: 'SvelteKit', version: '2' }]
 		});
 		// Technologies ordered by category, then position
 		expect(body.find((p) => p.id === 'side-project')).toMatchObject({
-			skills: ['TypeScript', 'SvelteKit'],
+			skills: ['TypeScript 5', 'SvelteKit'],
 			kind: 'script',
 			year: 2024,
 			status: 'archived',

@@ -220,7 +220,12 @@
 			</div>
 		</fieldset>
 
-		<SkillPicker legend={m.edit_project_skills()} skills={data.options.skills} bind:selected={project.skillIds} />
+		<SkillPicker
+			legend={m.edit_project_skills()}
+			skills={data.options.skills}
+			bind:selected={project.skillIds}
+			bind:versions={project.skillVersions}
+		/>
 
 		<fieldset class="m-0 flex flex-col gap-4 border-0 border-t border-border p-0 pt-5">
 			<legend class="float-left pb-1 {LABEL}">{m.edit_project_details_legend()}</legend>

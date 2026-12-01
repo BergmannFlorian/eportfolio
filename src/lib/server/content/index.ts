@@ -12,10 +12,11 @@ import type {
 	ApiExperience,
 	ApiProfile,
 	ApiProject,
-	ApiSkills
+	ApiSkills,
+	ApiTechnology
 } from '#lib/api/types.js';
 import type { HomeContent, HomeJob, PersonalProject, SiteContact, SiteImage } from '#lib/content/types.js';
-import type { RatedCategory } from '#lib/cv/skills.js';
+import { skillLabel, type RatedCategory } from '#lib/cv/skills.js';
 import type { Formation, Job, Project as CvProject, PublicCV, SkillCatalog, SkillRefs } from '#lib/cv/types.js';
 import { m } from '#lib/paraglide/messages.js';
 import { baseLocale, type Locale } from '#lib/paraglide/runtime.js';
@@ -59,6 +60,19 @@ function cityLine(portfolio: Portfolio): string {
 
 function skillName(portfolio: Portfolio, id: number): string | undefined {
 	return portfolio.skills.find((skill) => skill.id === id)?.name;
+}
+
+/** Skills of a project or an experience for the API: labels ("Symfony 7") and name/version pairs */
+function technologies(
+	portfolio: Portfolio,
+	skillIds: number[],
+	versions: (string | null)[]
+): { skills: string[]; technologies: ApiTechnology[] } {
+	const list = skillIds.flatMap((id, i) => {
+		const name = skillName(portfolio, id);
+		return name ? [{ name, version: versions[i] ?? null }] : [];
+	});
+	return { skills: list.map(({ name, version }) => skillLabel(name, version)), technologies: list };
 }
 
 function categoryCode(portfolio: Portfolio, categoryId: number): string | undefined {
@@ -271,9 +285,7 @@ export async function getExperiences(locale: Locale, kind?: 'job' | 'education')
 			start: experience.start,
 			end: experience.end,
 			tasks: experience.tasks,
-			skills: experience.skillIds
-				.map((id) => skillName(portfolio, id))
-				.filter((name): name is string => !!name),
+			...technologies(portfolio, experience.skillIds, experience.skillVersions),
 			projectIds: experience.projects.map((project) => slug(project.name))
 		}));
 }
@@ -295,7 +307,7 @@ export async function getProjects(locale: Locale, featuredOnly = false): Promise
 			experienceId: project.experienceId === null ? null : (experienceIds.get(project.experienceId) ?? null),
 			tasks: project.tasks,
 			details: project.details,
-			skills: project.skills,
+			...technologies(portfolio, project.skillIds, project.skillVersions),
 			kind: project.kind,
 			year: project.year,
 			status: project.status,

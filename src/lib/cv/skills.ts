@@ -25,3 +25,8 @@ export interface RatedCategory {
 	name: string;
 	skills: RatedSkill[];
 }
+
+/** "Symfony" + "7" → "Symfony 7": a skill as shown with a project (the CV table drops the version) */
+export function skillLabel(name: string, version: string | null | undefined): string {
+	return version ? `${name} ${version}` : name;
+}

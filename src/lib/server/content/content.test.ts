@@ -46,7 +46,7 @@ describe('getHomeContent', () => {
 				image: { url: '/media/abcdefabcdefabcdefabcdefabcdefab.webp', alt: 'Boutique Acme' },
 				domain: 'acme-shop.example.com',
 				url: 'https://www.acme-shop.example.com',
-				skills: ['SvelteKit']
+				skills: ['SvelteKit 2']
 			}
 		]);
 		expect(fr.personalWorks).toEqual([
@@ -55,7 +55,7 @@ describe('getHomeContent', () => {
 				name: 'Side Project',
 				image: null,
 				description: 'Application de test',
-				skills: ['TypeScript', 'SvelteKit'],
+				skills: ['TypeScript 5', 'SvelteKit'],
 				url: 'https://side.example.com',
 				domain: 'side.example.com'
 			}
@@ -116,7 +116,7 @@ describe('getPersonalProjects', () => {
 			kindLabel: 'Script',
 			name: 'Side Project',
 			description: 'Application de test',
-			skills: ['TypeScript', 'SvelteKit'],
+			skills: ['TypeScript 5', 'SvelteKit'],
 			url: 'https://side.example.com',
 			domain: 'side.example.com',
 			visitLabel: 'Voir le projet',
@@ -182,7 +182,7 @@ describe('getCV', () => {
 				name: 'Side Project',
 				kind: 'Script',
 				description: 'Test app',
-				skills: ['TypeScript', 'SvelteKit'],
+				skills: ['TypeScript 5', 'SvelteKit'],
 				link: 'https://side.example.com',
 				linkLabel: 'side.example.com'
 			},

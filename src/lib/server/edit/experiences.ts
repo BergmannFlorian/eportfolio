@@ -30,7 +30,9 @@ import {
 	localizedText,
 	personId,
 	record,
-	skillIdList,
+	saveSkillLinks,
+	skillChoice,
+	skillLinks,
 	skillOptions,
 	text,
 	type Row,
@@ -67,7 +69,8 @@ const empty = (): ExperienceEdit => ({
 	title: Object.fromEntries(locales.map((locale) => [locale, ''])),
 	degree: Object.fromEntries(locales.map((locale) => [locale, ''])),
 	tasks: [],
-	skillIds: []
+	skillIds: [],
+	skillVersions: {}
 });
 
 async function readExperience(id: number): Promise<{ experience: ExperienceEdit; projects: string[] }> {
@@ -86,7 +89,10 @@ async function readExperience(id: number): Promise<{ experience: ExperienceEdit;
 			JOIN experience_task k ON k.id = t.experience_task_id WHERE k.experience_id = ?`,
 			[id]
 		),
-		writeQuery<{ skill_id: number }>('SELECT skill_id FROM experience_skill WHERE experience_id = ?', [id]),
+		writeQuery<{ skill_id: number; version: string | null }>(
+			'SELECT skill_id, version FROM experience_skill WHERE experience_id = ?',
+			[id]
+		),
 		writeQuery<{ name: string }>('SELECT name FROM project WHERE experience_id = ? ORDER BY position, id', [id])
 	]);
 	if (!row) throw new EditError('Unknown experience');
@@ -102,7 +108,7 @@ async function readExperience(id: number): Promise<{ experience: ExperienceEdit;
 			title: localized(texts, 'title'),
 			degree: localized(texts, 'degree'),
 			tasks: tasks.map((task) => localized(byTask.get(task.id) ?? [], 'text')),
-			skillIds: skills.map((skill) => skill.skill_id)
+			...skillLinks(skills)
 		},
 		projects: projects.map((project) => project.name)
 	};
@@ -131,7 +137,7 @@ function parseExperience(value: unknown): ExperienceEdit {
 		title: localizedText(input.title, MAX.experienceTitle, 'title'),
 		degree: localizedText(input.degree, MAX.experienceTitle, 'degree', false),
 		tasks: list(input.tasks, 'tasks').map((task, i) => localizedText(task, MAX.experienceTask, `tasks[${i}]`)),
-		skillIds: skillIdList(input.skillIds, 'skillIds')
+		...skillChoice(input)
 	};
 }
 
@@ -200,10 +206,7 @@ async function writeExperience(experience: ExperienceEdit, id: number | null): P
 			await insertTranslations(tx, 'experience_task_i18n', 'experience_task_id', taskId, { text: task });
 		}
 
-		await tx.query('DELETE FROM experience_skill WHERE experience_id = ?', [experienceId]);
-		for (const skillId of experience.skillIds) {
-			await tx.query('INSERT INTO experience_skill (experience_id, skill_id) VALUES (?, ?)', [experienceId, skillId]);
-		}
+		await saveSkillLinks(tx, 'experience_skill', 'experience_id', experienceId, experience.skillIds, experience.skillVersions);
 
 		await renumber(tx, pid);
 		return experienceId;

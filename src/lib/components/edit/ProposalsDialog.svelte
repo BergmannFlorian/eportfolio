@@ -2,7 +2,8 @@
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { Localized } from '#lib/content/edit.js';
-	import type { ConnectedClient, ProjectSheet, ProposalList, ProposalView } from '#lib/content/proposal.js';
+	import type { ConnectedClient, ProjectSheet, ProposalList, ProposalView, SheetTechnology } from '#lib/content/proposal.js';
+	import { skillLabel } from '#lib/cv/skills.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { FIELD, HINT, LABEL } from './field.js';
@@ -187,11 +188,11 @@
 		<span class="text-fg-subtle">{m.proposals_empty_value()}</span>
 	{:else if key === 'technologies'}
 		<span class="flex flex-wrap gap-1.5">
-			{#each value as string[] as name (name)}
+			{#each value as SheetTechnology[] as { name, version } (name)}
 				<span
 					class="border px-2 py-0.5 font-mono text-[11px] {newTechnologies.includes(name)
 						? 'border-accent text-accent'
-						: 'border-chip-border'}">{name}</span
+						: 'border-chip-border'}">{skillLabel(name, version)}</span
 				>
 			{/each}
 		</span>

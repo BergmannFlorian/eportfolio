@@ -228,7 +228,12 @@
 			</ListEditor>
 		</div>
 
-		<SkillPicker legend={m.edit_experience_skills()} skills={data.options.skills} bind:selected={experience.skillIds} />
+		<SkillPicker
+			legend={m.edit_experience_skills()}
+			skills={data.options.skills}
+			bind:selected={experience.skillIds}
+			bind:versions={experience.skillVersions}
+		/>
 
 		{#if data.projects.length > 0}
 			<p class="m-0 border-t border-border pt-4 text-sm text-fg-subtle">

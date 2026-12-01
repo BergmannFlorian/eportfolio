@@ -65,7 +65,10 @@ const sheet = (change: Partial<ProjectSheet> = {}): ProjectSheet => ({
 	status: 'online',
 	hosting: '',
 	snippet: '$ tool',
-	technologies: ['TypeScript', 'Deno'],
+	technologies: [
+		{ name: 'TypeScript', version: '5' },
+		{ name: 'Deno', version: '' }
+	],
 	description: [{ fr: 'Un outil.', en: 'A tool.' }],
 	longDescription: { fr: '', en: '' },
 	cvDescription: 'short',
@@ -180,8 +183,20 @@ describe('OAuth', () => {
 
 describe('sheets', () => {
 	it('normalizes a sheet and refuses invalid ones', () => {
-		const parsed = parseSheet({ ...sheet(), technologies: ['TypeScript', 'typescript', ' Deno '], featured: undefined });
-		expect(parsed).toMatchObject({ technologies: ['TypeScript', 'Deno'], featured: true, employer: null });
+		const parsed = parseSheet({
+			...sheet(),
+			// Plain names (proposals stored before versions) and objects
+			technologies: ['TypeScript', { name: 'typescript', version: '5' }, { name: ' Deno ', version: ' 2 ' }],
+			featured: undefined
+		});
+		expect(parsed).toMatchObject({
+			technologies: [
+				{ name: 'TypeScript', version: '' },
+				{ name: 'Deno', version: '2' }
+			],
+			featured: true,
+			employer: null
+		});
 		for (const change of [
 			{ name: '' },
 			{ kind: 'game' },
@@ -189,7 +204,8 @@ describe('sheets', () => {
 			{ description: [] },
 			{ description: [{ fr: '', en: 'Only English' }] },
 			{ cvDescription: 'medium' },
-			{ technologies: Array.from({ length: 31 }, (_, i) => `T${i}`) }
+			{ technologies: Array.from({ length: 31 }, (_, i) => `T${i}`) },
+			{ technologies: [{ name: 'Svelte', version: 'x'.repeat(31) }] }
 		]) {
 			expect(() => parseSheet({ ...sheet(), ...change }), JSON.stringify(change)).toThrow(EditError);
 		}
@@ -199,7 +215,7 @@ describe('sheets', () => {
 		expect((await sheetOf(1)).sheet).toMatchObject({
 			name: 'Acme Shop',
 			employer: 'Acme SA',
-			technologies: ['SvelteKit'],
+			technologies: [{ name: 'SvelteKit', version: '2' }],
 			description: [{ fr: 'Développement', en: 'Development' }]
 		});
 		expect((await sheetOf(3)).experienceId).toBeNull();
@@ -225,6 +241,8 @@ describe('proposals', () => {
 		const [deno] = await writeQuery<{ category_id: number }>("SELECT category_id FROM skill WHERE name = 'Deno'");
 		expect(Number(deno.category_id)).toBe(categories[0].id);
 		expect(created.skillIds).toHaveLength(2);
+		// TypeScript (id 1) keeps the version of the sheet
+		expect(created.skillVersions).toEqual({ 1: '5' });
 		expect(await listPending()).toMatchObject({ proposals: [] });
 	});
 
@@ -235,7 +253,7 @@ describe('proposals', () => {
 		await expect(propose({ project: 'Missing', sheet: sheet(), summary: '' }, null)).rejects.toThrow(EditError);
 
 		const current = (await sheetOf(3)).sheet;
-		const proposed = { ...current, longDescription: { fr: 'Plus long.', en: 'Longer.' }, technologies: [...current.technologies, 'Rust'] };
+		const proposed = { ...current, longDescription: { fr: 'Plus long.', en: 'Longer.' }, technologies: [...current.technologies, { name: 'Rust', version: '1' }] };
 		const { id } = await propose({ project: 'side project', sheet: proposed, summary: 'Ajout' }, null);
 		const [view] = (await listPending()).proposals;
 		expect(view).toMatchObject({ projectId: 3, current: { name: 'Side Project' }, newTechnologies: ['Rust'] });
@@ -244,7 +262,7 @@ describe('proposals', () => {
 		await decide(id, { action: 'accept', experienceId: null, newSkills: { Rust: null } });
 		clearContentCache();
 		const [personal] = await getPersonalProjects('en');
-		expect(personal.skills).toEqual(current.technologies);
+		expect(personal.skills).toEqual(['TypeScript 5', 'SvelteKit']);
 		expect((await readSection('project', 3)).project.longDescription).toEqual({ fr: 'Plus long.', en: 'Longer.' });
 		expect(await writeQuery("SELECT id FROM skill WHERE name = 'Rust'")).toEqual([]);
 

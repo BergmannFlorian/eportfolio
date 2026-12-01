@@ -49,8 +49,19 @@ export interface ApiExperience {
 	/** null while ongoing */
 	end: string | null;
 	tasks: string[];
+	/** Skills with their version when set ("Nuxt 2 / 3") */
 	skills: string[];
+	/** The same skills, catalog name and version apart */
+	technologies: ApiTechnology[];
 	projectIds: string[];
+}
+
+/** A skill as used by a project or an experience */
+export interface ApiTechnology {
+	/** Catalog name, as in /api/v1/skills ("Symfony") */
+	name: string;
+	/** Version used there ("7"), null when unset */
+	version: string | null;
 }
 
 export interface ApiProject {
@@ -71,8 +82,10 @@ export interface ApiProject {
 	experienceId: string | null;
 	tasks: string[];
 	details: string[];
-	/** Technologies used */
+	/** Technologies used, with their version when set ("Symfony 7") */
 	skills: string[];
+	/** The same technologies, catalog name and version apart */
+	technologies: ApiTechnology[];
 	kind: 'website' | 'script' | 'app' | null;
 	year: number | null;
 	status: 'online' | 'in_progress' | 'archived' | null;

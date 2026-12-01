@@ -48,7 +48,7 @@ Writing rules:
 - longDescription: optional, only when the project deserves more. 3 to 6 sentences, 900 characters at most per language, in prose. It replaces the short one where used, so it must stand on its own. Do not repeat the highlights one by one.
 - highlights: 3 to 6 items, one sentence each, about concrete features or technical choices that can be checked in the code. No superlatives nor marketing phrases.
 - French and English say the same thing. French has its accents and correct spelling ("1re", "2e", not "1ère", "2ème"); English is natural, not a word-for-word translation.
-- technologies: only the main ones, 3 to 7, ordered languages, then frameworks and libraries, then tools. Reuse the catalog names (list_skills); otherwise the official name ("Node.js", "Vue.js", "WebSockets"). No version number unless certain and written in the project.
+- technologies: only the main ones, 3 to 7, ordered languages, then frameworks and libraries, then tools. name: the catalog name (list_skills), never with a version; otherwise the official name ("Node.js", "Vue.js", "WebSockets"). version: the major version used by this project ("7" for Symfony 7, "5" for Svelte 5) when written in the project (package.json, composer.json, lock files…), else ''. The project shows "Symfony 7", the CV skills table "Symfony".
 - featured and cvDescription are the owner's choices: for an update, copy them from get_project; for a new project, use featured: true and cvDescription: "short".
 - Privacy: no credentials, keys, addresses nor names of people; no link to a private repository; no GitHub repository URL unless the owner asks for it.`;
 
@@ -75,7 +75,23 @@ const SHEET_SCHEMA = {
 		status: { type: 'string', enum: ['', ...PROJECT_STATUSES] },
 		hosting: { type: 'string', description: "Where it runs: 'Infomaniak', 'GitHub Pages'…, '' if not hosted" },
 		snippet: { type: 'string', description: "One-line usage example for scripts and apps, else ''" },
-		technologies: { type: 'array', items: { type: 'string' }, maxItems: 30 },
+		technologies: {
+			type: 'array',
+			maxItems: 30,
+			items: {
+				type: 'object',
+				properties: {
+					name: { type: 'string', maxLength: MAX.skillName, description: 'Catalog name (list_skills), without version' },
+					version: {
+						type: 'string',
+						maxLength: MAX.skillVersion,
+						description: "Version used by this project ('7', '3.4'), '' when not certain"
+					}
+				},
+				required: ['name'],
+				additionalProperties: false
+			}
+		},
 		description: {
 			type: 'array',
 			items: localized,

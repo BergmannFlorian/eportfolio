@@ -93,8 +93,9 @@ INSERT INTO experience_task_i18n (experience_task_id, locale, text) VALUES
 	(2, 'fr', 'Maintenir des sites'), (2, 'en', 'Maintain websites'),
 	(3, 'fr', 'Projet de diplôme'), (3, 'en', 'Diploma project');
 
-INSERT INTO experience_skill (experience_id, skill_id) VALUES
-	(1, 1), (1, 4), (1, 5), (2, 3), (3, 1), (3, 2);
+-- Versions: shown with the project or the experience ("SvelteKit 2"), not on the CV table
+INSERT INTO experience_skill (experience_id, skill_id, version) VALUES
+	(1, 1, NULL), (1, 4, '1 / 2'), (1, 5, NULL), (2, 3, NULL), (3, 1, NULL), (3, 2, NULL);
 
 -- Featured client project, non-featured project, featured personal project (no experience)
 INSERT INTO project (id, experience_id, name, url, image, featured, position) VALUES
@@ -117,7 +118,7 @@ INSERT INTO project_item_i18n (project_item_id, locale, text) VALUES
 	(4, 'fr', 'Application de test'), (4, 'en', 'Test app'),
 	(5, 'fr', 'Point clé'), (5, 'en', 'Highlight');
 
-INSERT INTO project_skill (project_id, skill_id) VALUES (1, 4), (3, 4), (3, 1);
+INSERT INTO project_skill (project_id, skill_id, version) VALUES (1, 4, '2'), (3, 4, NULL), (3, 1, '5');
 
 -- Uploaded images (file names only: the tests never read the files)
 UPDATE person SET photo_file = '0123456789abcdef0123456789abcdef.webp' WHERE id = 1;

@@ -33,7 +33,9 @@ import {
 	localized,
 	localizedText,
 	record,
-	skillIdList,
+	saveSkillLinks,
+	skillChoice,
+	skillLinks,
 	skillOptions,
 	text,
 	type Row,
@@ -77,7 +79,8 @@ const emptyProject = (): ProjectEdit => ({
 	longDescription: emptyLocalized(),
 	cvLongDescription: false,
 	details: [],
-	skillIds: []
+	skillIds: [],
+	skillVersions: {}
 });
 
 export async function readProject(id: number): Promise<ProjectEdit> {
@@ -107,7 +110,10 @@ export async function readProject(id: number): Promise<ProjectEdit> {
 			JOIN project_item i ON i.id = t.project_item_id WHERE i.project_id = ?`,
 			[id]
 		),
-		writeQuery<{ skill_id: number }>('SELECT skill_id FROM project_skill WHERE project_id = ?', [id]),
+		writeQuery<{ skill_id: number; version: string | null }>(
+			'SELECT skill_id, version FROM project_skill WHERE project_id = ?',
+			[id]
+		),
 		writeQuery<Row>('SELECT locale, long_description FROM project_i18n WHERE project_id = ?', [id])
 	]);
 	if (!project) throw new EditError('Unknown project');
@@ -128,7 +134,7 @@ export async function readProject(id: number): Promise<ProjectEdit> {
 		longDescription: localized(texts18n, 'long_description'),
 		cvLongDescription: Number(project.cv_long_description) === 1,
 		details: texts('detail'),
-		skillIds: skills.map((skill) => skill.skill_id)
+		...skillLinks(skills)
 	};
 }
 
@@ -159,7 +165,7 @@ function parseProject(value: unknown): ProjectEdit {
 		longDescription: localizedText(input.longDescription ?? {}, MAX.longDescription, 'longDescription', false),
 		cvLongDescription: bool(input.cvLongDescription ?? false, 'cvLongDescription'),
 		details: texts('details'),
-		skillIds: skillIdList(input.skillIds, 'skillIds')
+		...skillChoice(input)
 	};
 }
 
@@ -221,10 +227,7 @@ export async function saveProject(tx: Transaction, project: ProjectEdit, id: num
 		}
 	}
 
-	await tx.query('DELETE FROM project_skill WHERE project_id = ?', [projectId]);
-	for (const skillId of project.skillIds) {
-		await tx.query('INSERT INTO project_skill (project_id, skill_id) VALUES (?, ?)', [projectId, skillId]);
-	}
+	await saveSkillLinks(tx, 'project_skill', 'project_id', projectId, project.skillIds, project.skillVersions);
 	return projectId;
 }
 

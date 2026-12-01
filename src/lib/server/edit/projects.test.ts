@@ -43,7 +43,8 @@ const valid = (): ProjectEdit => ({
 	longDescription: { fr: '', en: '' },
 	cvLongDescription: false,
 	details: [],
-	skillIds: [1]
+	skillIds: [1],
+	skillVersions: {}
 });
 
 describe('project section', () => {
@@ -63,7 +64,8 @@ describe('project section', () => {
 			longDescription: { fr: '', en: '' },
 			cvLongDescription: false,
 			details: [{ fr: 'Point clé', en: 'Highlight' }],
-			skillIds: [1, 4]
+			skillIds: [1, 4],
+			skillVersions: { 1: '5' }
 		});
 		expect(options.experiences[0]).toEqual({ id: 1, label: 'Développeuse web · Acme SA · 2023' });
 		expect(options.skills.map((skill) => skill.name)).toEqual(['TypeScript', 'SQL', 'Cobol', 'SvelteKit', 'Git']);
@@ -116,7 +118,9 @@ describe('project section', () => {
 					name: 'Side Project 2',
 					tasks: [{ fr: 'Deuxième', en: '' }, ...side.project.tasks],
 					details: [],
-					skillIds: [5]
+					skillIds: [5],
+					// A version of a skill no longer chosen is dropped; blank ones are no version
+					skillVersions: { 1: '5', 5: ' 2.4 ' }
 				}
 			}),
 			3
@@ -127,9 +131,13 @@ describe('project section', () => {
 			name: 'Side Project 2',
 			// Empty English falls back to French
 			description: 'Deuxième Test app',
-			skills: ['Git'],
+			skills: ['Git 2.4'],
 			hasMore: true
 		});
+		expect((await readSection('project', 3)).project.skillVersions).toEqual({ 5: '2.4' });
+		// The CV skills table keeps the name alone
+		const { levels } = await getCV('en');
+		expect(levels.flatMap((column) => column.skills.map((skill) => skill.name))).toContain('Git');
 		expect((await getHomeContent('fr')).personalWorks[0].name).toBe('Side Project 2');
 	});
 

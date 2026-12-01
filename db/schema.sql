@@ -314,6 +314,7 @@ CREATE TABLE IF NOT EXISTS skill (
 CREATE TABLE IF NOT EXISTS experience_skill (
 	experience_id INT UNSIGNED NOT NULL,
 	skill_id      INT UNSIGNED NOT NULL,
+	version       VARCHAR(30)  NULL,                 -- '5', '2 / 3': shown after the name, not on the CV table
 	PRIMARY KEY (experience_id, skill_id),
 	KEY idx_experience_skill_skill (skill_id),
 	CONSTRAINT fk_experience_skill_experience FOREIGN KEY (experience_id) REFERENCES experience (id) ON DELETE CASCADE,
@@ -323,6 +324,7 @@ CREATE TABLE IF NOT EXISTS experience_skill (
 CREATE TABLE IF NOT EXISTS project_skill (
 	project_id  INT UNSIGNED NOT NULL,
 	skill_id    INT UNSIGNED NOT NULL,
+	version     VARCHAR(30)  NULL,                   -- '7': "Symfony 7" on the project, "Symfony" on the CV table
 	PRIMARY KEY (project_id, skill_id),
 	KEY idx_project_skill_skill (skill_id),
 	CONSTRAINT fk_project_skill_project FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE CASCADE,

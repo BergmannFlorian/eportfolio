@@ -19,14 +19,20 @@ export interface ProjectSheet {
 	status: '' | (typeof PROJECT_STATUSES)[number];
 	hosting: string;
 	snippet: string;
-	/** Skill names; unknown ones become new skills when the owner accepts */
-	technologies: string[];
+	/** Skills by catalog name, with the version used by this project ('' if unknown);
+	 * unknown names become new skills when the owner accepts */
+	technologies: SheetTechnology[];
 	/** Short description, one paragraph per item (usually one) */
 	description: Localized[];
 	longDescription: Localized;
 	/** Description shown on the CV (the owner decides) */
 	cvDescription: 'short' | 'long';
 	highlights: Localized[];
+}
+
+export interface SheetTechnology {
+	name: string;
+	version: string;
 }
 
 export interface ProposalView {

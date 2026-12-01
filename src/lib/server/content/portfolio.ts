@@ -1,5 +1,5 @@
 import { cefrPercent, levelText } from '#lib/content/cefr.js';
-import type { SkillLevel } from '#lib/cv/skills.js';
+import { skillLabel, type SkillLevel } from '#lib/cv/skills.js';
 import { m } from '#lib/paraglide/messages.js';
 import { query } from '#lib/server/db/index.js';
 import { baseLocale, type Locale } from '#lib/paraglide/runtime.js';
@@ -68,6 +68,8 @@ export interface Experience {
 	degree: string | null;
 	tasks: string[];
 	skillIds: number[];
+	/** Version of each skill for this experience (same order as skillIds), null when unset */
+	skillVersions: (string | null)[];
 	projects: Project[];
 }
 
@@ -96,9 +98,11 @@ export interface Project {
 	position: number;
 	tasks: string[];
 	details: string[];
-	/** Technologies used (project_skill), by category then position */
+	/** Technologies used (project_skill), by category then position, with their version ("Symfony 7") */
 	skills: string[];
 	skillIds: number[];
+	/** Version of each technology for this project (same order as skillIds), null when unset */
+	skillVersions: (string | null)[];
 }
 
 /** Age in completed years at `now` from a "YYYY-MM-DD" birthdate. */
@@ -218,8 +222,8 @@ async function fetchPortfolio(locale: Locale): Promise<Portfolio> {
 			ORDER BY k.experience_id, k.position, k.id`,
 			l
 		),
-		query<{ experience_id: number; skill_id: number }>(
-			`SELECT es.experience_id, es.skill_id
+		query<{ experience_id: number; skill_id: number; version: string | null }>(
+			`SELECT es.experience_id, es.skill_id, es.version
 			FROM experience_skill es JOIN skill s ON s.id = es.skill_id
 			ORDER BY es.experience_id, s.category_id, s.position, s.id`
 		),
@@ -257,8 +261,8 @@ async function fetchPortfolio(locale: Locale): Promise<Portfolio> {
 			ORDER BY i.project_id, i.kind, i.position, i.id`,
 			l
 		),
-		query<{ project_id: number; skill_id: number; name: string }>(
-			`SELECT ps.project_id, ps.skill_id, s.name
+		query<{ project_id: number; skill_id: number; name: string; version: string | null }>(
+			`SELECT ps.project_id, ps.skill_id, s.name, ps.version
 			FROM project_skill ps JOIN skill s ON s.id = ps.skill_id
 			ORDER BY ps.project_id, s.category_id, s.position, s.id`
 		)
@@ -286,8 +290,9 @@ async function fetchPortfolio(locale: Locale): Promise<Portfolio> {
 		position: p.position,
 		tasks: items.filter((i) => i.project_id === p.id && i.kind === 'task').map((i) => i.text),
 		details: items.filter((i) => i.project_id === p.id && i.kind === 'detail').map((i) => i.text),
-		skills: projectSkills.filter((ps) => ps.project_id === p.id).map((ps) => ps.name),
-		skillIds: projectSkills.filter((ps) => ps.project_id === p.id).map((ps) => ps.skill_id)
+		skills: projectSkills.filter((ps) => ps.project_id === p.id).map((ps) => skillLabel(ps.name, ps.version)),
+		skillIds: projectSkills.filter((ps) => ps.project_id === p.id).map((ps) => ps.skill_id),
+		skillVersions: projectSkills.filter((ps) => ps.project_id === p.id).map((ps) => ps.version)
 	}));
 
 	return {
@@ -353,6 +358,7 @@ async function fetchPortfolio(locale: Locale): Promise<Portfolio> {
 			degree: e.degree,
 			tasks: tasks.filter((k) => k.experience_id === e.id).map((k) => k.text),
 			skillIds: experienceSkills.filter((s) => s.experience_id === e.id).map((s) => s.skill_id),
+			skillVersions: experienceSkills.filter((s) => s.experience_id === e.id).map((s) => s.version),
 			projects: projectList.filter((p) => p.experienceId === e.id)
 		})),
 		projects: projectList

@@ -5,7 +5,7 @@
  */
 
 import { EDIT_LIMITS as MAX, PROJECT_KINDS, PROJECT_STATUSES, type ProjectEdit } from '#lib/content/edit.js';
-import type { ProjectSheet, ProposalDecision, ProposalList, ProposalView } from '#lib/content/proposal.js';
+import type { ProjectSheet, ProposalDecision, ProposalList, ProposalView, SheetTechnology } from '#lib/content/proposal.js';
 import { baseLocale } from '#lib/paraglide/runtime.js';
 import { writeQuery, writeTransaction, type Transaction } from '#lib/server/db/index.js';
 import { readProject, saveProject } from '#lib/server/edit/projects.js';
@@ -31,11 +31,20 @@ export function parseSheet(value: unknown): ProjectSheet {
 	if (cvDescription !== 'short' && cvDescription !== 'long') throw new EditError("cvDescription: 'short' or 'long'");
 	const employer = input.employer === null || input.employer === undefined ? '' : text(input.employer, MAX.organizationName, 'employer');
 
-	// Same names as the catalog whatever the case: keep the first spelling of each
+	// Same names as the catalog whatever the case: keep the first spelling of each.
+	// A plain name is accepted too (proposals stored before versions)
 	const seen = new Set<string>();
 	const technologies = list(input.technologies ?? [], 'technologies', MAX_TECHNOLOGIES)
-		.map((name, i) => text(name, MAX.skillName, `technologies[${i}]`, true))
-		.filter((name) => !seen.has(name.toLowerCase()) && seen.add(name.toLowerCase()));
+		.map((entry, i): SheetTechnology => {
+			const what = `technologies[${i}]`;
+			if (typeof entry === 'string') return { name: text(entry, MAX.skillName, what, true), version: '' };
+			const technology = record(entry, what);
+			return {
+				name: text(technology.name, MAX.skillName, `${what}.name`, true),
+				version: text(technology.version ?? '', MAX.skillVersion, `${what}.version`)
+			};
+		})
+		.filter(({ name }) => !seen.has(name.toLowerCase()) && seen.add(name.toLowerCase()));
 
 	const paragraphs = (what: 'description' | 'highlights', required: boolean) => {
 		const items = list(input[what] ?? [], what).map((entry, i) =>
@@ -68,8 +77,8 @@ export async function sheetOf(id: number): Promise<{ sheet: ProjectSheet; experi
 	const project = await readProject(id);
 	const [skills, [employer]] = await Promise.all([
 		project.skillIds.length > 0
-			? writeQuery<{ name: string }>(
-					`SELECT s.name FROM skill s JOIN skill_category c ON c.id = s.category_id
+			? writeQuery<{ id: number; name: string }>(
+					`SELECT s.id, s.name FROM skill s JOIN skill_category c ON c.id = s.category_id
 					WHERE s.id IN (${project.skillIds.map(() => '?').join(', ')})
 					ORDER BY c.position, c.id, s.position, s.id`,
 					project.skillIds
@@ -94,7 +103,7 @@ export async function sheetOf(id: number): Promise<{ sheet: ProjectSheet; experi
 			status: project.status,
 			hosting: project.hosting,
 			snippet: project.snippet,
-			technologies: skills.map((skill) => skill.name),
+			technologies: skills.map((skill) => ({ name: skill.name, version: project.skillVersions[Number(skill.id)] ?? '' })),
 			description: project.tasks,
 			longDescription: project.longDescription,
 			cvDescription: project.cvLongDescription ? 'long' : 'short',
@@ -260,7 +269,7 @@ export async function listPending(): Promise<ProposalList> {
 			summary: row.summary ?? '',
 			source: row.source,
 			createdAt: row.created_at,
-			newTechnologies: sheet.technologies.filter((name) => !known.has(name.toLowerCase())),
+			newTechnologies: sheet.technologies.map(({ name }) => name).filter((name) => !known.has(name.toLowerCase())),
 			suggestedExperienceId: suggested ? Number(suggested.id) : null
 		});
 	}
@@ -274,19 +283,24 @@ export async function listPending(): Promise<ProposalList> {
 	};
 }
 
-/** Skill ids of the technologies, creating the new ones in their chosen category */
-async function technologyIds(
+/** Skills of the technologies with their versions, creating the new ones in their chosen category */
+async function technologyLinks(
 	tx: Transaction,
-	technologies: string[],
+	technologies: SheetTechnology[],
 	newSkills: Record<string, number | null>
-): Promise<number[]> {
+): Promise<Pick<ProjectEdit, 'skillIds' | 'skillVersions'>> {
 	const rows = await tx.query<{ id: number; name: string }>('SELECT id, name FROM skill');
 	const byName = new Map(rows.map((row) => [row.name.toLowerCase(), Number(row.id)]));
 	const ids: number[] = [];
-	for (const name of technologies) {
+	const versions: Record<number, string> = {};
+	const link = (id: number, version: string) => {
+		ids.push(id);
+		if (version) versions[id] = version;
+	};
+	for (const { name, version } of technologies) {
 		const existing = byName.get(name.toLowerCase());
 		if (existing !== undefined) {
-			ids.push(existing);
+			link(existing, version);
 			continue;
 		}
 		const categoryId = newSkills[name];
@@ -302,9 +316,9 @@ async function technologyIds(
 			[categoryId, name, Number(category.next)]
 		);
 		byName.set(name.toLowerCase(), id);
-		ids.push(id);
+		link(id, version);
 	}
-	return ids;
+	return { skillIds: ids, skillVersions: versions };
 }
 
 /** Accepts (writes the project) or rejects a pending proposal; returns the project id when accepted. */
@@ -344,7 +358,7 @@ export async function decide(id: number, decision: ProposalDecision): Promise<nu
 			longDescription: { ...emptyLocalized(), ...sheet.longDescription },
 			cvLongDescription: sheet.cvDescription === 'long',
 			details: sheet.highlights,
-			skillIds: await technologyIds(tx, sheet.technologies, newSkills)
+			...(await technologyLinks(tx, sheet.technologies, newSkills))
 		};
 		const saved = await saveProject(tx, project, projectId);
 		await tx.query("UPDATE project_proposal SET status = 'accepted', decided_at = NOW(), project_id = ? WHERE id = ?", [

@@ -34,6 +34,7 @@ const job = (change: Partial<ExperienceEdit> = {}): ExperienceEdit => ({
 	degree: { fr: 'ignored', en: '' },
 	tasks: [{ fr: 'Tâche', en: 'Task' }],
 	skillIds: [5],
+	skillVersions: {},
 	...change
 });
 
@@ -57,7 +58,8 @@ describe('experience section', () => {
 				{ fr: 'Développer des API', en: 'Build APIs' },
 				expect.objectContaining({ fr: expect.any(String) })
 			],
-			skillIds: [1, 4, 5]
+			skillIds: [1, 4, 5],
+			skillVersions: { 4: '1 / 2' }
 		});
 		expect(data.projects).toEqual(['Acme Shop']);
 		expect(data.options.organizations.find((organization) => organization.id === 1)).toEqual({

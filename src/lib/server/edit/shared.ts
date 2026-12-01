@@ -60,6 +60,53 @@ export function skillIdList(value: unknown, what: string): number[] {
 	return [...new Set(list(value, what, EDIT_LIMITS.skills).map((id, i) => integer(id, `${what}[${i}]`, 1, 2 ** 32 - 1)))];
 }
 
+/** Skills chosen in an editor (`skillIds`) and their versions (`skillVersions`) */
+export function skillChoice(input: Record<string, unknown>): { skillIds: number[]; skillVersions: Record<number, string> } {
+	const skillIds = skillIdList(input.skillIds, 'skillIds');
+	return { skillIds, skillVersions: skillVersionMap(input.skillVersions, skillIds, 'skillVersions') };
+}
+
+/** Versions of the chosen skills, by skill id (others dropped, empty ones left out) */
+export function skillVersionMap(value: unknown, skillIds: number[], what: string): Record<number, string> {
+	const input = value === undefined || value === null ? {} : record(value, what);
+	const versions: Record<number, string> = {};
+	for (const id of skillIds) {
+		const version = text(input[id] ?? '', EDIT_LIMITS.skillVersion, `${what}[${id}]`);
+		if (version) versions[id] = version;
+	}
+	return versions;
+}
+
+/** Writes the skill links of a project or an experience (replacing the current ones) */
+export async function saveSkillLinks(
+	tx: Transaction,
+	table: 'project_skill' | 'experience_skill',
+	column: 'project_id' | 'experience_id',
+	ownerId: number,
+	skillIds: number[],
+	versions: Record<number, string>
+): Promise<void> {
+	await tx.query(`DELETE FROM ${table} WHERE ${column} = ?`, [ownerId]);
+	for (const skillId of skillIds) {
+		await tx.query(`INSERT INTO ${table} (${column}, skill_id, version) VALUES (?, ?, ?)`, [
+			ownerId,
+			skillId,
+			versions[skillId] || null
+		]);
+	}
+}
+
+/** Skill links as read from project_skill / experience_skill */
+export function skillLinks(rows: { skill_id: number; version: string | null }[]): {
+	skillIds: number[];
+	skillVersions: Record<number, string>;
+} {
+	return {
+		skillIds: rows.map((row) => Number(row.skill_id)),
+		skillVersions: Object.fromEntries(rows.filter((row) => row.version).map((row) => [Number(row.skill_id), row.version!]))
+	};
+}
+
 export type Row = Record<string, unknown> & { locale: string };
 
 export const emptyLocalized = (): Localized => Object.fromEntries(locales.map((locale) => [locale, '']));
