@@ -16,6 +16,11 @@
 	const home = localizeHref('/');
 	const path = $derived(deLocalizeHref(page.url.pathname));
 	const signedIn = $derived(page.data.signedIn === true);
+	const pendingProposals = $derived(Number(page.data.pendingProposals ?? 0));
+	// Proposals of the MCP server: code only loads for the owner
+	const proposals = $derived(
+		signedIn ? import('./edit/ProposalsDialog.svelte').then((module) => module.default) : null
+	);
 
 	const links = [
 		{ href: `${home}#realisations`, label: m.nav_works, activeOn: '/projets' },
@@ -99,6 +104,9 @@
 		<div class="hidden shrink-0 items-center gap-3 md:flex">
 			<ThemeMenu />
 			<LocaleSwitch />
+			{#await proposals then ProposalsDialog}
+				{#if ProposalsDialog}<ProposalsDialog count={pendingProposals} />{/if}
+			{/await}
 			{@render editOrLogout(false)}
 			<a href="{home}#contact" class="btn-primary min-h-11 px-5 text-[15px] whitespace-nowrap"
 				>{m.nav_contact()}</a
@@ -169,7 +177,12 @@
 					onclick={() => (menuOpen = false)}
 					class="btn-primary min-h-12 justify-center text-[15px]">{m.nav_contact()}</a
 				>
-				{@render editOrLogout(true)}
+				<div class="flex items-center gap-3">
+					{#await proposals then ProposalsDialog}
+						{#if ProposalsDialog}<ProposalsDialog count={pendingProposals} />{/if}
+					{/await}
+					<div class="flex-1">{@render editOrLogout(true)}</div>
+				</div>
 			</div>
 		</div>
 	{/if}

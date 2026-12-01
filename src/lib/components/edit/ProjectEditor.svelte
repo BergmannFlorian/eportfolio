@@ -190,6 +190,36 @@
 			</ListEditor>
 		</div>
 
+		<LocaleField
+			label={m.edit_project_long()}
+			hint={m.edit_project_long_hint()}
+			bind:value={project.longDescription}
+			maxlength={EDIT_LIMITS.longDescription}
+			multiline
+			rows={5}
+			required={false}
+		/>
+		<fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+			<legend class="pb-2 {LABEL}">
+				{m.edit_project_cv_description()} <span class={HINT}>{m.edit_project_cv_description_hint()}</span>
+			</legend>
+			<div class="flex flex-wrap gap-x-6 gap-y-1">
+				{#each [{ value: false, label: m.edit_project_cv_short() }, { value: true, label: m.edit_project_cv_long() }] as choice (choice.value)}
+					<label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px]">
+						<input
+							type="radio"
+							name="{uid}-cv-description"
+							value={choice.value}
+							checked={project.cvLongDescription === choice.value}
+							onchange={() => (project.cvLongDescription = choice.value)}
+							class="size-4.5 accent-accent"
+						/>
+						{choice.label}
+					</label>
+				{/each}
+			</div>
+		</fieldset>
+
 		<SkillPicker legend={m.edit_project_skills()} skills={data.options.skills} bind:selected={project.skillIds} />
 
 		<fieldset class="m-0 flex flex-col gap-4 border-0 border-t border-border p-0 pt-5">

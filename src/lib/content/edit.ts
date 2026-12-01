@@ -63,8 +63,12 @@ export interface ProjectEdit {
 	hosting: string;
 	/** Usage example (shell command…) */
 	snippet: string;
-	/** Description, one paragraph per task (home cards, CV) */
+	/** Short description, one paragraph per task (home cards, Projects page, CV) */
 	tasks: Localized[];
+	/** Long description, optional; the CV can show it instead of the short one */
+	longDescription: Localized;
+	/** The CV shows the long description (when written) instead of the short one */
+	cvLongDescription: boolean;
 	/** Key points of the personal projects page */
 	details: Localized[];
 	skillIds: number[];
@@ -233,6 +237,7 @@ export const EDIT_LIMITS = {
 	hosting: 100,
 	snippet: 2000,
 	projectText: 2000,
+	longDescription: 4000,
 	/** Items per list */
 	items: 30,
 	/** Projects in the order dialog */

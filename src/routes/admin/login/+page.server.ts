@@ -8,6 +8,7 @@ import {
 	checkPassword,
 	deleteSession
 } from '#lib/server/auth/index.js';
+import { OAUTH_NEXT_COOKIE, resumePath } from '#lib/server/mcp/oauth.js';
 import { localizeHref } from '#lib/paraglide/runtime.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -16,9 +17,16 @@ function setSessionCookie(cookies: Cookies, token: string, maxAge: number) {
 	cookies.set(SESSION_COOKIE, token, { path: '/', httpOnly: true, sameSite: 'lax', maxAge });
 }
 
+/** After signing in: the pending OAuth authorization (Claude connecting to /mcp), else home */
+function destination(cookies: Cookies): string {
+	const next = resumePath(cookies.get(OAUTH_NEXT_COOKIE));
+	cookies.delete(OAUTH_NEXT_COOKIE, { path: '/' });
+	return localizeHref(next ?? '/');
+}
+
 // Editing happens on the site pages, so a signed-in owner goes back home
-export const load: PageServerLoad = ({ locals }) => {
-	if (locals.admin?.stage === 'full') redirect(303, localizeHref('/'));
+export const load: PageServerLoad = ({ locals, cookies }) => {
+	if (locals.admin?.stage === 'full') redirect(303, destination(cookies));
 	return {
 		step: locals.admin?.stage === 'pending' ? ('code' as const) : ('password' as const),
 		lockMinutes: LOCK_MINUTES
@@ -45,7 +53,7 @@ export const actions: Actions = {
 			return fail(result.reason === 'locked' ? 429 : 400, { error: result.reason });
 		}
 		setSessionCookie(cookies, result.token, SESSION_SECONDS);
-		redirect(303, localizeHref('/'));
+		redirect(303, destination(cookies));
 	},
 
 	restart: async ({ cookies }) => {

@@ -62,6 +62,8 @@ export interface ApiProject {
 	image: string | null;
 	/** Description of the image (null without image) */
 	imageAlt: string | null;
+	/** Longer description, besides `tasks` (the short one); null when unset */
+	longDescription: string | null;
 	featured: boolean;
 	/** Display order (1 = first); projects are returned sorted by it */
 	position: number;

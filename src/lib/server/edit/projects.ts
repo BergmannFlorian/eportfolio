@@ -15,13 +15,14 @@ import {
 	type ProjectImage,
 	type ProjectOptions
 } from '#lib/content/edit.js';
-import { baseLocale } from '#lib/paraglide/runtime.js';
+import { baseLocale, locales } from '#lib/paraglide/runtime.js';
 import { writeQuery, writeTransaction, type Transaction } from '#lib/server/db/index.js';
 import { mediaUrl } from '#lib/server/media/storage.js';
 import { readSlot } from '#lib/server/media/targets.js';
 import {
 	EditError,
 	bool,
+	emptyLocalized,
 	byParent,
 	checkIds,
 	httpUrl,
@@ -73,24 +74,28 @@ const emptyProject = (): ProjectEdit => ({
 	hosting: '',
 	snippet: '',
 	tasks: [],
+	longDescription: emptyLocalized(),
+	cvLongDescription: false,
 	details: [],
 	skillIds: []
 });
 
-async function readProject(id: number): Promise<ProjectEdit> {
-	const [[project], itemRows, i18nRows, skills] = await Promise.all([
+export async function readProject(id: number): Promise<ProjectEdit> {
+	const [[project], itemRows, i18nRows, skills, texts18n] = await Promise.all([
 		writeQuery<{
 			name: string;
 			url: string | null;
 			experience_id: number | null;
 			featured: number;
+			cv_long_description: number;
 			kind: ProjectEdit['kind'] | null;
 			year: number | null;
 			status: ProjectEdit['status'] | null;
 			hosting: string | null;
 			snippet: string | null;
 		}>(
-			'SELECT name, url, experience_id, featured, kind, year, status, hosting, snippet FROM project WHERE id = ?',
+			`SELECT name, url, experience_id, featured, cv_long_description, kind, year, status, hosting, snippet
+			FROM project WHERE id = ?`,
 			[id]
 		),
 		writeQuery<{ id: number; kind: ItemKind }>(
@@ -102,7 +107,8 @@ async function readProject(id: number): Promise<ProjectEdit> {
 			JOIN project_item i ON i.id = t.project_item_id WHERE i.project_id = ?`,
 			[id]
 		),
-		writeQuery<{ skill_id: number }>('SELECT skill_id FROM project_skill WHERE project_id = ?', [id])
+		writeQuery<{ skill_id: number }>('SELECT skill_id FROM project_skill WHERE project_id = ?', [id]),
+		writeQuery<Row>('SELECT locale, long_description FROM project_i18n WHERE project_id = ?', [id])
 	]);
 	if (!project) throw new EditError('Unknown project');
 	const i18n = byParent(i18nRows, 'project_item_id');
@@ -119,6 +125,8 @@ async function readProject(id: number): Promise<ProjectEdit> {
 		hosting: project.hosting ?? '',
 		snippet: project.snippet ?? '',
 		tasks: texts('task'),
+		longDescription: localized(texts18n, 'long_description'),
+		cvLongDescription: Number(project.cv_long_description) === 1,
 		details: texts('detail'),
 		skillIds: skills.map((skill) => skill.skill_id)
 	};
@@ -148,65 +156,80 @@ function parseProject(value: unknown): ProjectEdit {
 		// Keeps the indentation of the example, only trims the ends of the block
 		snippet: text(input.snippet ?? '', MAX.snippet, 'snippet'),
 		tasks: texts('tasks'),
+		longDescription: localizedText(input.longDescription ?? {}, MAX.longDescription, 'longDescription', false),
+		cvLongDescription: bool(input.cvLongDescription ?? false, 'cvLongDescription'),
 		details: texts('details'),
 		skillIds: skillIdList(input.skillIds, 'skillIds')
 	};
 }
 
+/** Saves a project (a new one when id is null) inside a transaction; returns its id. */
+export async function saveProject(tx: Transaction, project: ProjectEdit, id: number | null): Promise<number> {
+	await checkIds(tx, 'experience', project.experienceId === null ? [] : [project.experienceId], 'experienceId');
+	await checkIds(tx, 'skill', project.skillIds, 'skillIds');
+	const columns = [
+		project.name,
+		project.url || null,
+		project.experienceId,
+		project.featured,
+		project.cvLongDescription,
+		project.kind || null,
+		project.year,
+		project.status || null,
+		project.hosting || null,
+		project.snippet || null
+	];
+	let projectId: number;
+	if (id === null) {
+		// A new project comes last
+		const [{ next }] = await tx.query<{ next: number }>('SELECT COALESCE(MAX(position), 0) + 1 AS next FROM project');
+		projectId = await tx.insert(
+			`INSERT INTO project (name, url, experience_id, featured, cv_long_description, kind, year, status, hosting, snippet, position)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			[...columns, Number(next)]
+		);
+	} else {
+		const [found] = await tx.query('SELECT id FROM project WHERE id = ? FOR UPDATE', [id]);
+		if (!found) throw new EditError('Unknown project');
+		await tx.query(
+			`UPDATE project SET name = ?, url = ?, experience_id = ?, featured = ?, cv_long_description = ?, kind = ?, year = ?,
+			status = ?, hosting = ?, snippet = ? WHERE id = ?`,
+			[...columns, id]
+		);
+		projectId = id;
+	}
+
+	// project_i18n rows also hold the image description: only touch the long description
+	for (const locale of locales) {
+		await tx.query(
+			`INSERT INTO project_i18n (project_id, locale, long_description) VALUES (?, ?, ?)
+			ON DUPLICATE KEY UPDATE long_description = VALUES(long_description)`,
+			[projectId, locale, project.longDescription[locale] || null]
+		);
+	}
+
+	await tx.query('DELETE FROM project_item WHERE project_id = ?', [projectId]);
+	for (const kind of ['task', 'detail'] as const) {
+		const texts = kind === 'task' ? project.tasks : project.details;
+		for (const [i, entry] of texts.entries()) {
+			const itemId = await tx.insert('INSERT INTO project_item (project_id, kind, position) VALUES (?, ?, ?)', [
+				projectId,
+				kind,
+				i + 1
+			]);
+			await insertTranslations(tx, 'project_item_i18n', 'project_item_id', itemId, { text: entry });
+		}
+	}
+
+	await tx.query('DELETE FROM project_skill WHERE project_id = ?', [projectId]);
+	for (const skillId of project.skillIds) {
+		await tx.query('INSERT INTO project_skill (project_id, skill_id) VALUES (?, ?)', [projectId, skillId]);
+	}
+	return projectId;
+}
+
 async function writeProject(project: ProjectEdit, id: number | null): Promise<number> {
-	return writeTransaction(async (tx) => {
-		await checkIds(tx, 'experience', project.experienceId === null ? [] : [project.experienceId], 'experienceId');
-		await checkIds(tx, 'skill', project.skillIds, 'skillIds');
-		const columns = [
-			project.name,
-			project.url || null,
-			project.experienceId,
-			project.featured,
-			project.kind || null,
-			project.year,
-			project.status || null,
-			project.hosting || null,
-			project.snippet || null
-		];
-		let projectId: number;
-		if (id === null) {
-			// A new project comes last
-			const [{ next }] = await tx.query<{ next: number }>('SELECT COALESCE(MAX(position), 0) + 1 AS next FROM project');
-			projectId = await tx.insert(
-				`INSERT INTO project (name, url, experience_id, featured, kind, year, status, hosting, snippet, position)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				[...columns, Number(next)]
-			);
-		} else {
-			const [found] = await tx.query('SELECT id FROM project WHERE id = ? FOR UPDATE', [id]);
-			if (!found) throw new EditError('Unknown project');
-			await tx.query(
-				`UPDATE project SET name = ?, url = ?, experience_id = ?, featured = ?, kind = ?, year = ?,
-				status = ?, hosting = ?, snippet = ? WHERE id = ?`,
-				[...columns, id]
-			);
-			projectId = id;
-		}
-
-		await tx.query('DELETE FROM project_item WHERE project_id = ?', [projectId]);
-		for (const kind of ['task', 'detail'] as const) {
-			const texts = kind === 'task' ? project.tasks : project.details;
-			for (const [i, entry] of texts.entries()) {
-				const itemId = await tx.insert('INSERT INTO project_item (project_id, kind, position) VALUES (?, ?, ?)', [
-					projectId,
-					kind,
-					i + 1
-				]);
-				await insertTranslations(tx, 'project_item_i18n', 'project_item_id', itemId, { text: entry });
-			}
-		}
-
-		await tx.query('DELETE FROM project_skill WHERE project_id = ?', [projectId]);
-		for (const skillId of project.skillIds) {
-			await tx.query('INSERT INTO project_skill (project_id, skill_id) VALUES (?, ?)', [projectId, skillId]);
-		}
-		return projectId;
-	});
+	return writeTransaction((tx) => saveProject(tx, project, id));
 }
 
 async function readImage(id: number): Promise<ProjectImage | null> {

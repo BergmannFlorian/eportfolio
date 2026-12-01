@@ -21,6 +21,7 @@ Personal portfolio and CV of the owner, live at https://bergmann-florian.ch. Tal
 - Images: chosen in `ImagePicker.svelte` (upload or library), inside `ImageEditor.svelte` (portrait, logos) or the project editor (project images), sent by `src/lib/media/send-image.ts` to `POST /admin/media`, stored in `UPLOADS_DIR` (git-ignored `uploads/`), served by `src/routes/media/`. Logic in `src/lib/server/media/`. `/media` is not localized (like `/api`).
 - `src/lib/theme/`: multi-theme system. See below.
 - `db/schema.sql`: schema. `db/migrations/`: ALTER scripts to run once on the production database when the schema changes. `db/seed.sql`: real content, **never committed**. `db/test/`: fixtures and the Vitest global setup.
+- `src/routes/mcp/` + `src/lib/server/mcp/`: MCP server (hand-written JSON-RPC) for Claude (Claude Code in other project folders, claude.ai connector), protected by a hand-written OAuth 2.1 server (`oauth.ts`: DCR, PKCE, consent at `/admin/authorize`, `src/routes/oauth/`, `src/routes/.well-known/`); they only **propose** project sheets (`project_proposal`), accepted or rejected by the owner in `ProposalsDialog.svelte` (header button). Writing rules in `INSTRUCTIONS` of `server.ts`; setup and use in `docs/prompts/project-sheet.md`. Keep the sheet fields in sync with the project editor.
 - `deploy/`: launcher and package.json uploaded to the server. `design/`: git-ignored design exports.
 
 ## Conventions
@@ -34,7 +35,7 @@ Personal portfolio and CV of the owner, live at https://bergmann-florian.ch. Tal
 
 ## Privacy
 
-The database holds private data: address, birthdate and references (names, phones). Never select address or references. The birthdate is only used to compute the age server-side. None of these may reach the browser, the API, a commit or a log. The same goes for `admin_user` (password hash, TOTP secret) and session tokens: only `src/lib/server/auth/` reads them. `db/seed.sql` and `.env` are git-ignored. Check `git ls-files db` before pushing.
+The database holds private data: address, birthdate and references (names, phones). Never select address or references. The birthdate is only used to compute the age server-side. None of these may reach the browser, the API, a commit or a log. The same goes for `admin_user` (password hash, TOTP secret) and session tokens: only `src/lib/server/auth/` reads them. OAuth codes and tokens: only their SHA-256 is stored, read by `src/lib/server/mcp/oauth.ts`. SvelteKit's CSRF check is replaced by the one in `src/hooks.server.ts` (only `/oauth/token` is exempt): keep it when adding routes. `db/seed.sql` and `.env` are git-ignored. Check `git ls-files db` before pushing.
 
 ## Development
 

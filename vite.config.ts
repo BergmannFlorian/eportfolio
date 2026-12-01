@@ -42,7 +42,11 @@ export default defineConfig(({ mode, command }) => {
 				routeStrategies: [
 					{ match: '/api/:path(.*)?', exclude: true },
 					// Uploaded images are not localized either
-					{ match: '/media/:path(.*)?', exclude: true }
+					{ match: '/media/:path(.*)?', exclude: true },
+					// Nor the MCP endpoint and its OAuth endpoints (src/routes/mcp, oauth, .well-known)
+					{ match: '/mcp', exclude: true },
+					{ match: '/oauth/:path(.*)?', exclude: true },
+					{ match: '/.well-known/:path(.*)?', exclude: true }
 				]
 			}),
 			sveltekit({
@@ -51,6 +55,10 @@ export default defineConfig(({ mode, command }) => {
 					runes: ({ filename }) =>
 						filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 				},
+
+				// Origin check done in src/hooks.server.ts instead: the OAuth token endpoint
+				// receives form posts without Origin (server to server)
+				csrf: { trustedOrigins: ['*'] },
 
 				// Node server (Infomaniak), started through deploy/launcher.js.
 				// Environment variables on the server: ORIGIN, PORT and DB_* (see .env.example).

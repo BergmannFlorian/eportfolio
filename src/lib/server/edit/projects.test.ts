@@ -3,7 +3,7 @@
 // (the API tests check the exact positions).
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { EditSections, ProjectEdit } from '#lib/content/edit.js';
-import { clearContentCache, getHomeContent, getPersonalProjects } from '#lib/server/content/index.js';
+import { clearContentCache, getCV, getHomeContent, getPersonalProjects } from '#lib/server/content/index.js';
 import { resetPool, writeQuery } from '#lib/server/db/index.js';
 import { EditError, parseSection, readSection, writeSection } from './index.js';
 
@@ -40,6 +40,8 @@ const valid = (): ProjectEdit => ({
 	hosting: 'GitHub',
 	snippet: '$ tool',
 	tasks: [{ fr: 'Un outil', en: '' }],
+	longDescription: { fr: '', en: '' },
+	cvLongDescription: false,
 	details: [],
 	skillIds: [1]
 });
@@ -58,6 +60,8 @@ describe('project section', () => {
 			hosting: 'GitHub',
 			snippet: '$ side --help',
 			tasks: [{ fr: 'Application de test', en: 'Test app' }],
+			longDescription: { fr: '', en: '' },
+			cvLongDescription: false,
 			details: [{ fr: 'Point clé', en: 'Highlight' }],
 			skillIds: [1, 4]
 		});
@@ -127,6 +131,37 @@ describe('project section', () => {
 			hasMore: true
 		});
 		expect((await getHomeContent('fr')).personalWorks[0].name).toBe('Side Project 2');
+	});
+
+	it('shows the long description on the CV when chosen, the short one otherwise', async () => {
+		const long = { fr: 'Une description longue.', en: '' };
+		await writeSection('project', parseSection('project', { project: { ...side.project, longDescription: long } }), 3);
+		clearContentCache();
+		// Written but not chosen: the CV keeps the short one
+		expect((await getCV('fr')).cv.personalProjects[0].description).toBe('Application de test');
+
+		await writeSection(
+			'project',
+			parseSection('project', { project: { ...side.project, longDescription: long, cvLongDescription: true } }),
+			3
+		);
+		clearContentCache();
+		expect((await getCV('fr')).cv.personalProjects[0].description).toBe('Une description longue.');
+		// Empty English falls back to French; the image description of the row is kept
+		expect((await getCV('en')).cv.personalProjects[0].description).toBe('Une description longue.');
+		expect((await readSection('project', 3)).project).toMatchObject({ longDescription: long, cvLongDescription: true });
+
+		// Chosen but empty: the short one
+		await writeSection('project', parseSection('project', { project: { ...side.project, cvLongDescription: true } }), 3);
+		clearContentCache();
+		expect((await getCV('en')).cv.personalProjects[0].description).toBe('Test app');
+	});
+
+	it('keeps the image description when the long description changes', async () => {
+		const project = (await readSection('project', 1)).project;
+		await writeSection('project', parseSection('project', { project: { ...project, longDescription: { fr: 'Long', en: 'Long' } } }), 1);
+		expect((await readSection('project', 1)).image?.alt).toEqual({ fr: 'Boutique Acme', en: 'Acme shop' });
+		await writeSection('project', parseSection('project', { project }), 1);
 	});
 
 	it('refuses unknown experiences or skills and writes nothing', async () => {

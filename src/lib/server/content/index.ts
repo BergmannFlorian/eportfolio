@@ -232,7 +232,11 @@ function toLegacyCV(portfolio: Portfolio): { cv: PublicCV; skills: SkillCatalog;
 			.map((project) => ({
 				name: project.name,
 				kind: project.kind ? kindLabels[project.kind] : null,
-				description: project.tasks.join(' '),
+				// The long description when chosen for the CV and written, else the short one
+				description:
+					project.cvLongDescription && project.longDescription
+						? project.longDescription
+						: project.tasks.join(' '),
 				// Technologies shown on the CV only (same order as project.skills)
 				skills: project.skills.filter((_, i) => shown.has(project.skillIds[i])),
 				link: project.url,
@@ -315,6 +319,7 @@ export async function getProjects(locale: Locale, featuredOnly = false): Promise
 			url: project.url,
 			image: mediaUrl(project.imageFile),
 			imageAlt: project.imageFile ? project.imageAlt : null,
+			longDescription: project.longDescription || null,
 			featured: project.featured,
 			position: project.position,
 			experienceId: project.experienceId === null ? null : (experienceIds.get(project.experienceId) ?? null),
