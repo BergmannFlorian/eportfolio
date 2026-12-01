@@ -1,5 +1,5 @@
 /**
- * Spoken language levels (CEFR) and the length of the level bar on the home page.
+ * Spoken language levels (CEFR) and the matching percent (public API, mobile app).
  * The bar follows the level: the editor only asks for the level.
  */
 

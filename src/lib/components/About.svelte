@@ -72,16 +72,11 @@
 					{#if loaded}<loaded.LanguagesEditor />{/if}
 				{/await}
 			</div>
-			<ul class="m-0 flex list-none flex-col gap-5 p-0">
+			<ul class="m-0 flex list-none flex-col gap-3 p-0">
 				{#each languages as language, i (i)}
-					<li class="flex flex-col gap-2">
-						<div class="flex justify-between gap-4 text-[15px]">
-							<span class="font-medium">{language.name}</span>
-							<span class="font-mono text-[13px] text-fg-subtle">{language.level}</span>
-						</div>
-						<div aria-hidden="true" class="h-1 bg-border">
-							<div class="h-1 bg-accent" style:width="{language.percent}%"></div>
-						</div>
+					<li class="flex items-baseline justify-between gap-4 text-[15px]">
+						<span class="font-medium">{language.name}</span>
+						<span class="font-mono text-[13px] text-fg-subtle">{language.level}</span>
 					</li>
 				{/each}
 			</ul>
