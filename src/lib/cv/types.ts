@@ -93,6 +93,8 @@ export interface PersonalProject {
 	/** Localized type label ("Site web", "Script"…) */
 	kind: string | null;
 	description: string;
+	/** Key points ticked for the CV, listed under the description */
+	highlights: string[];
 	skills: string[];
 	link: string | null;
 	/** Link without protocol, e.g. "bergmann-florian.ch" */

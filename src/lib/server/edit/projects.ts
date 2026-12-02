@@ -11,6 +11,7 @@ import {
 	PROJECT_STATUSES,
 	type EditSections,
 	type Localized,
+	type ProjectDetail,
 	type ProjectEdit,
 	type ProjectImage,
 	type ProjectOptions
@@ -101,8 +102,8 @@ export async function readProject(id: number): Promise<ProjectEdit> {
 			FROM project WHERE id = ?`,
 			[id]
 		),
-		writeQuery<{ id: number; kind: ItemKind }>(
-			'SELECT id, kind FROM project_item WHERE project_id = ? ORDER BY kind, position, id',
+		writeQuery<{ id: number; kind: ItemKind; on_cv: number }>(
+			'SELECT id, kind, on_cv FROM project_item WHERE project_id = ? ORDER BY kind, position, id',
 			[id]
 		),
 		writeQuery<Row>(
@@ -118,8 +119,8 @@ export async function readProject(id: number): Promise<ProjectEdit> {
 	]);
 	if (!project) throw new EditError('Unknown project');
 	const i18n = byParent(i18nRows, 'project_item_id');
-	const texts = (kind: ItemKind): Localized[] =>
-		itemRows.filter((item) => item.kind === kind).map((item) => localized(i18n.get(item.id) ?? [], 'text'));
+	const items = (kind: ItemKind) => itemRows.filter((item) => item.kind === kind);
+	const text = (item: { id: number }): Localized => localized(i18n.get(item.id) ?? [], 'text');
 	return {
 		name: project.name,
 		url: project.url ?? '',
@@ -130,10 +131,10 @@ export async function readProject(id: number): Promise<ProjectEdit> {
 		status: project.status ?? '',
 		hosting: project.hosting ?? '',
 		snippet: project.snippet ?? '',
-		tasks: texts('task'),
+		tasks: items('task').map(text),
 		longDescription: localized(texts18n, 'long_description'),
 		cvLongDescription: Number(project.cv_long_description) === 1,
-		details: texts('detail'),
+		details: items('detail').map((item) => ({ text: text(item), onCv: Number(item.on_cv) === 1 })),
 		...skillLinks(skills)
 	};
 }
@@ -147,8 +148,14 @@ function parseProject(value: unknown): ProjectEdit {
 	if (status !== '' && !PROJECT_STATUSES.includes(status as (typeof PROJECT_STATUSES)[number])) {
 		throw new EditError('status: invalid');
 	}
-	const texts = (what: 'tasks' | 'details') =>
-		list(input[what], what).map((entry, i) => localizedText(entry, MAX.projectText, `${what}[${i}]`));
+	const tasks = list(input.tasks, 'tasks').map((entry, i) => localizedText(entry, MAX.projectText, `tasks[${i}]`));
+	const details = list(input.details, 'details').map((entry, i): ProjectDetail => {
+		const detail = record(entry, `details[${i}]`);
+		return {
+			text: localizedText(detail.text, MAX.projectText, `details[${i}].text`),
+			onCv: bool(detail.onCv ?? false, `details[${i}].onCv`)
+		};
+	});
 	return {
 		name: text(input.name, MAX.projectName, 'name', true),
 		url,
@@ -161,10 +168,10 @@ function parseProject(value: unknown): ProjectEdit {
 		hosting: text(input.hosting ?? '', MAX.hosting, 'hosting'),
 		// Keeps the indentation of the example, only trims the ends of the block
 		snippet: text(input.snippet ?? '', MAX.snippet, 'snippet'),
-		tasks: texts('tasks'),
+		tasks,
 		longDescription: localizedText(input.longDescription ?? {}, MAX.longDescription, 'longDescription', false),
 		cvLongDescription: bool(input.cvLongDescription ?? false, 'cvLongDescription'),
-		details: texts('details'),
+		details,
 		...skillChoice(input)
 	};
 }
@@ -215,16 +222,19 @@ export async function saveProject(tx: Transaction, project: ProjectEdit, id: num
 	}
 
 	await tx.query('DELETE FROM project_item WHERE project_id = ?', [projectId]);
-	for (const kind of ['task', 'detail'] as const) {
-		const texts = kind === 'task' ? project.tasks : project.details;
-		for (const [i, entry] of texts.entries()) {
-			const itemId = await tx.insert('INSERT INTO project_item (project_id, kind, position) VALUES (?, ?, ?)', [
-				projectId,
-				kind,
-				i + 1
-			]);
-			await insertTranslations(tx, 'project_item_i18n', 'project_item_id', itemId, { text: entry });
-		}
+	const items = [
+		...project.tasks.map((text) => ({ kind: 'task' as const, text, onCv: false })),
+		...project.details.map((detail) => ({ kind: 'detail' as const, ...detail }))
+	];
+	const positions = { task: 0, detail: 0 };
+	for (const item of items) {
+		const itemId = await tx.insert('INSERT INTO project_item (project_id, kind, on_cv, position) VALUES (?, ?, ?, ?)', [
+			projectId,
+			item.kind,
+			item.onCv,
+			++positions[item.kind]
+		]);
+		await insertTranslations(tx, 'project_item_i18n', 'project_item_id', itemId, { text: item.text });
 	}
 
 	await saveSkillLinks(tx, 'project_skill', 'project_id', projectId, project.skillIds, project.skillVersions);

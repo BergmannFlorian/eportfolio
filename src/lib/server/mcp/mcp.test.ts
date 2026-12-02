@@ -263,7 +263,10 @@ describe('proposals', () => {
 		clearContentCache();
 		const [personal] = await getPersonalProjects('en');
 		expect(personal.skills).toEqual(['TypeScript 5', 'SvelteKit']);
-		expect((await readSection('project', 3)).project.longDescription).toEqual({ fr: 'Plus long.', en: 'Longer.' });
+		const updated = (await readSection('project', 3)).project;
+		expect(updated.longDescription).toEqual({ fr: 'Plus long.', en: 'Longer.' });
+		// The unchanged highlight keeps its CV choice
+		expect(updated.details).toEqual([{ text: { fr: 'Point clé', en: 'Highlight' }, onCv: true }]);
 		expect(await writeQuery("SELECT id FROM skill WHERE name = 'Rust'")).toEqual([]);
 
 		const rejected = await propose({ project: 'Side Project', sheet: sheet({ name: 'Side Project' }), summary: '' }, null);

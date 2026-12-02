@@ -98,6 +98,8 @@ export interface Project {
 	position: number;
 	tasks: string[];
 	details: string[];
+	/** The details ticked for the CV, in order */
+	cvDetails: string[];
 	/** Technologies used (project_skill), by category then position, with their version ("Symfony 7") */
 	skills: string[];
 	skillIds: number[];
@@ -253,8 +255,8 @@ async function fetchPortfolio(locale: Locale): Promise<Portfolio> {
 			ORDER BY p.position, p.id`,
 			l
 		),
-		query<{ project_id: number; kind: 'task' | 'detail'; text: string }>(
-			`SELECT i.project_id, i.kind, ${tr('text')}
+		query<{ project_id: number; kind: 'task' | 'detail'; on_cv: number; text: string }>(
+			`SELECT i.project_id, i.kind, i.on_cv, ${tr('text')}
 			FROM project_item i
 			LEFT JOIN project_item_i18n t ON t.project_item_id = i.id AND t.locale = ?
 			LEFT JOIN project_item_i18n b ON b.project_item_id = i.id AND b.locale = ?
@@ -290,6 +292,7 @@ async function fetchPortfolio(locale: Locale): Promise<Portfolio> {
 		position: p.position,
 		tasks: items.filter((i) => i.project_id === p.id && i.kind === 'task').map((i) => i.text),
 		details: items.filter((i) => i.project_id === p.id && i.kind === 'detail').map((i) => i.text),
+		cvDetails: items.filter((i) => i.project_id === p.id && i.kind === 'detail' && bool(i.on_cv)).map((i) => i.text),
 		skills: projectSkills.filter((ps) => ps.project_id === p.id).map((ps) => skillLabel(ps.name, ps.version)),
 		skillIds: projectSkills.filter((ps) => ps.project_id === p.id).map((ps) => ps.skill_id),
 		skillVersions: projectSkills.filter((ps) => ps.project_id === p.id).map((ps) => ps.version)

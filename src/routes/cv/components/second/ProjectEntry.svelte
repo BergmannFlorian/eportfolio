@@ -18,6 +18,14 @@
 		{#if project.description}
 			<p class="m-0">{project.description}</p>
 		{/if}
+		<!-- Key points ticked in the project editor, like the tasks of the experiences -->
+		{#if project.highlights.length > 0}
+			<ul class="m-0 list-disc pl-4">
+				{#each project.highlights as highlight, h (h)}
+					<li>{highlight}</li>
+				{/each}
+			</ul>
+		{/if}
 		{#if project.skills.length > 0}
 			<p class="m-0 text-[11px] tracking-[0.3px] text-neutral-600">{project.skills.join(' · ').toUpperCase()}</p>
 		{/if}

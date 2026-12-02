@@ -182,6 +182,8 @@ describe('getCV', () => {
 				name: 'Side Project',
 				kind: 'Script',
 				description: 'Test app',
+				// The detail ticked for the CV
+				highlights: ['Highlight'],
 				skills: ['TypeScript 5', 'SvelteKit'],
 				link: 'https://side.example.com',
 				linkLabel: 'side.example.com'
@@ -190,6 +192,7 @@ describe('getCV', () => {
 				name: 'Tiny App',
 				kind: 'App',
 				description: '',
+				highlights: [],
 				skills: [],
 				link: null,
 				linkLabel: null

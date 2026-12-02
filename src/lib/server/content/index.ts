@@ -221,6 +221,7 @@ function toLegacyCV(portfolio: Portfolio): { cv: PublicCV; skills: SkillCatalog;
 					project.cvLongDescription && project.longDescription
 						? project.longDescription
 						: project.tasks.join(' '),
+				highlights: project.cvDetails,
 				// Technologies shown on the CV only (same order as project.skills)
 				skills: project.skills.filter((_, i) => shown.has(project.skillIds[i])),
 				link: project.url,

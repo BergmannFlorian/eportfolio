@@ -107,7 +107,7 @@ export async function sheetOf(id: number): Promise<{ sheet: ProjectSheet; experi
 			description: project.tasks,
 			longDescription: project.longDescription,
 			cvDescription: project.cvLongDescription ? 'long' : 'short',
-			highlights: project.details
+			highlights: project.details.map((detail) => detail.text)
 		}
 	};
 }
@@ -337,12 +337,15 @@ export async function decide(id: number, decision: ProposalDecision): Promise<nu
 
 		const sheet = parseSheet(JSON.parse(row.sheet));
 		const projectId = row.project_id === null ? null : Number(row.project_id);
+		const current = projectId === null ? null : await readProject(projectId);
 		let experienceId: number | null;
 		if (decision.experienceId !== undefined) {
 			experienceId = decision.experienceId === null ? null : integer(decision.experienceId, 'experienceId', 1, 2 ** 32 - 1);
 		} else {
-			experienceId = projectId === null ? null : (await readProject(projectId)).experienceId;
+			experienceId = current?.experienceId ?? null;
 		}
+		// The CV choice of a highlight is the owner's: kept when its French text is unchanged
+		const onCv = new Set(current?.details.filter((detail) => detail.onCv).map((detail) => detail.text.fr));
 		const newSkills = record(decision.newSkills ?? {}, 'newSkills') as Record<string, number | null>;
 		const project: ProjectEdit = {
 			name: sheet.name,
@@ -357,7 +360,7 @@ export async function decide(id: number, decision: ProposalDecision): Promise<nu
 			tasks: sheet.description,
 			longDescription: { ...emptyLocalized(), ...sheet.longDescription },
 			cvLongDescription: sheet.cvDescription === 'long',
-			details: sheet.highlights,
+			details: sheet.highlights.map((text) => ({ text, onCv: onCv.has(text.fr) })),
 			...(await technologyLinks(tx, sheet.technologies, newSkills))
 		};
 		const saved = await saveProject(tx, project, projectId);

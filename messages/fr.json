@@ -225,6 +225,7 @@
 	"edit_project_tasks_hint": "un paragraphe par élément ; accueil, page Projets et CV",
 	"edit_project_details": "Points clés",
 	"edit_project_details_hint": "page Projets",
+	"edit_project_detail_on_cv": "Afficher aussi sur le CV, sous la description",
 	"edit_project_text": "Texte",
 	"edit_project_skills": "Technologies",
 	"edit_skill_versions": "Versions",

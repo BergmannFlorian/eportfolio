@@ -108,8 +108,9 @@ UPDATE project SET kind = 'script', year = 2024, status = 'archived', hosting = 
 INSERT INTO project (id, experience_id, name, url, image, featured, kind, position) VALUES
 	(4, NULL, 'Tiny App', NULL, NULL, 0, 'app', 3);
 
-INSERT INTO project_item (id, project_id, kind, position) VALUES
-	(1, 1, 'task', 1), (2, 1, 'detail', 1), (3, 2, 'detail', 1), (4, 3, 'task', 1), (5, 3, 'detail', 1);
+-- The detail of the personal project (5) is ticked for the CV
+INSERT INTO project_item (id, project_id, kind, on_cv, position) VALUES
+	(1, 1, 'task', 0, 1), (2, 1, 'detail', 0, 1), (3, 2, 'detail', 0, 1), (4, 3, 'task', 0, 1), (5, 3, 'detail', 1, 1);
 
 INSERT INTO project_item_i18n (project_item_id, locale, text) VALUES
 	(1, 'fr', 'Développement'), (1, 'en', 'Development'),

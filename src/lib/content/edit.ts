@@ -70,10 +70,17 @@ export interface ProjectEdit {
 	/** The CV shows the long description (when written) instead of the short one */
 	cvLongDescription: boolean;
 	/** Key points of the personal projects page */
-	details: Localized[];
+	details: ProjectDetail[];
 	skillIds: number[];
 	/** Version of a technology for this project, by skill id ("Symfony" + "7") */
 	skillVersions: Record<number, string>;
+}
+
+/** A key point of a project */
+export interface ProjectDetail {
+	text: Localized;
+	/** Also shown on the CV, under the description (personal projects) */
+	onCv: boolean;
 }
 
 /** Choices of the project editor, sent with the project (ignored when saving) */

@@ -225,6 +225,7 @@
 	"edit_project_tasks_hint": "one paragraph per item; home page, Projects page and CV",
 	"edit_project_details": "Key points",
 	"edit_project_details_hint": "Projects page",
+	"edit_project_detail_on_cv": "Also show on the CV, under the description",
 	"edit_project_text": "Text",
 	"edit_project_skills": "Technologies",
 	"edit_skill_versions": "Versions",

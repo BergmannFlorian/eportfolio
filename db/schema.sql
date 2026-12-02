@@ -260,6 +260,7 @@ CREATE TABLE IF NOT EXISTS project_item (
 	id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
 	project_id  INT UNSIGNED NOT NULL,
 	kind        ENUM('task', 'detail') NOT NULL,
+	on_cv       BOOLEAN      NOT NULL DEFAULT FALSE, -- detail shown on the CV, under the description
 	position    SMALLINT     NOT NULL DEFAULT 0,
 	PRIMARY KEY (id),
 	KEY idx_project_item_project (project_id, kind, position),

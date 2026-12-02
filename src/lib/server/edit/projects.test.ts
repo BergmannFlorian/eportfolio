@@ -63,7 +63,7 @@ describe('project section', () => {
 			tasks: [{ fr: 'Application de test', en: 'Test app' }],
 			longDescription: { fr: '', en: '' },
 			cvLongDescription: false,
-			details: [{ fr: 'Point clé', en: 'Highlight' }],
+			details: [{ text: { fr: 'Point clé', en: 'Highlight' }, onCv: true }],
 			skillIds: [1, 4],
 			skillVersions: { 1: '5' }
 		});
@@ -163,6 +163,24 @@ describe('project section', () => {
 		await writeSection('project', parseSection('project', { project: { ...side.project, cvLongDescription: true } }), 3);
 		clearContentCache();
 		expect((await getCV('en')).cv.personalProjects[0].description).toBe('Test app');
+	});
+
+	it('lists the key points ticked for the CV under the description', async () => {
+		const details = [
+			{ text: { fr: 'Premier', en: 'First' }, onCv: false },
+			{ text: { fr: 'Deuxième', en: 'Second' }, onCv: true },
+			{ text: { fr: 'Troisième', en: '' }, onCv: true }
+		];
+		await writeSection('project', parseSection('project', { project: { ...side.project, details } }), 3);
+		clearContentCache();
+		// Ticked ones only, in order; empty English falls back to French
+		expect((await getCV('en')).cv.personalProjects[0].highlights).toEqual(['Second', 'Troisième']);
+		expect((await readSection('project', 3)).project.details).toEqual(details);
+		// The projects page still lists every key point
+		expect((await getPersonalProjects('en'))[0].highlights).toEqual(['First', 'Second', 'Troisième']);
+
+		const invalid = { ...side.project, details: [{ text: { fr: 'Point', en: '' }, onCv: 'yes' }] };
+		expect(() => parseSection('project', { project: invalid })).toThrow(EditError);
 	});
 
 	it('keeps the image description when the long description changes', async () => {

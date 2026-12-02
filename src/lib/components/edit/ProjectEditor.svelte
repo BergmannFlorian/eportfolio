@@ -272,15 +272,26 @@
 				<p class="m-0 {LABEL}">
 					{m.edit_project_details()} <span class={HINT}>{m.edit_project_details_hint()}</span>
 				</p>
-				<ListEditor bind:items={project.details} name={short} create={emptyText}>
+				<ListEditor
+					bind:items={project.details}
+					name={(detail) => short(detail.text)}
+					create={() => ({ text: emptyText(), onCv: false })}
+				>
 					{#snippet item(i)}
 						<LocaleField
 							label={m.edit_project_text()}
-							bind:value={project.details[i]}
+							bind:value={project.details[i].text}
 							maxlength={EDIT_LIMITS.projectText}
 							multiline
 							rows={2}
 						/>
+						<!-- The CV lists the ticked points of a personal project under its description -->
+						{#if project.experienceId === null}
+							<label class="flex cursor-pointer items-center gap-2 text-sm">
+								<input type="checkbox" bind:checked={project.details[i].onCv} class="size-4 accent-accent" />
+								{m.edit_project_detail_on_cv()}
+							</label>
+						{/if}
 					{/snippet}
 				</ListEditor>
 			</div>
