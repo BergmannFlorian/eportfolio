@@ -232,6 +232,8 @@ CREATE TABLE IF NOT EXISTS project (
 	image_file    VARCHAR(64)  NULL,                -- uploaded image, served at /media/<file>
 	featured      BOOLEAN      NOT NULL DEFAULT FALSE, -- home page "Work" grid
 	cv_long_description BOOLEAN NOT NULL DEFAULT FALSE, -- the CV shows the long description
+	home_long_description BOOLEAN NOT NULL DEFAULT FALSE, -- so does the home page
+	page_long_description BOOLEAN NOT NULL DEFAULT FALSE, -- and the projects page
 	-- Details shown on the personal projects page (all optional)
 	kind          ENUM('website', 'script', 'app') NULL,
 	year          SMALLINT     NULL,

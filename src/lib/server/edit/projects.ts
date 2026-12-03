@@ -79,6 +79,8 @@ const emptyProject = (): ProjectEdit => ({
 	tasks: [],
 	longDescription: emptyLocalized(),
 	cvLongDescription: false,
+	homeLongDescription: false,
+	pageLongDescription: false,
 	details: [],
 	skillIds: [],
 	skillVersions: {}
@@ -92,13 +94,15 @@ export async function readProject(id: number): Promise<ProjectEdit> {
 			experience_id: number | null;
 			featured: number;
 			cv_long_description: number;
+			home_long_description: number;
+			page_long_description: number;
 			kind: ProjectEdit['kind'] | null;
 			year: number | null;
 			status: ProjectEdit['status'] | null;
 			hosting: string | null;
 			snippet: string | null;
 		}>(
-			`SELECT name, url, experience_id, featured, cv_long_description, kind, year, status, hosting, snippet
+			`SELECT name, url, experience_id, featured, cv_long_description, home_long_description, page_long_description, kind, year, status, hosting, snippet
 			FROM project WHERE id = ?`,
 			[id]
 		),
@@ -134,6 +138,8 @@ export async function readProject(id: number): Promise<ProjectEdit> {
 		tasks: items('task').map(text),
 		longDescription: localized(texts18n, 'long_description'),
 		cvLongDescription: Number(project.cv_long_description) === 1,
+		homeLongDescription: Number(project.home_long_description) === 1,
+		pageLongDescription: Number(project.page_long_description) === 1,
 		details: items('detail').map((item) => ({ text: text(item), onCv: Number(item.on_cv) === 1 })),
 		...skillLinks(skills)
 	};
@@ -171,6 +177,8 @@ function parseProject(value: unknown): ProjectEdit {
 		tasks,
 		longDescription: localizedText(input.longDescription ?? {}, MAX.longDescription, 'longDescription', false),
 		cvLongDescription: bool(input.cvLongDescription ?? false, 'cvLongDescription'),
+		homeLongDescription: bool(input.homeLongDescription ?? false, 'homeLongDescription'),
+		pageLongDescription: bool(input.pageLongDescription ?? false, 'pageLongDescription'),
 		details,
 		...skillChoice(input)
 	};
@@ -186,6 +194,8 @@ export async function saveProject(tx: Transaction, project: ProjectEdit, id: num
 		project.experienceId,
 		project.featured,
 		project.cvLongDescription,
+		project.homeLongDescription,
+		project.pageLongDescription,
 		project.kind || null,
 		project.year,
 		project.status || null,
@@ -197,16 +207,18 @@ export async function saveProject(tx: Transaction, project: ProjectEdit, id: num
 		// A new project comes last
 		const [{ next }] = await tx.query<{ next: number }>('SELECT COALESCE(MAX(position), 0) + 1 AS next FROM project');
 		projectId = await tx.insert(
-			`INSERT INTO project (name, url, experience_id, featured, cv_long_description, kind, year, status, hosting, snippet, position)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO project (name, url, experience_id, featured, cv_long_description, home_long_description,
+				page_long_description, kind, year, status, hosting, snippet, position)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			[...columns, Number(next)]
 		);
 	} else {
 		const [found] = await tx.query('SELECT id FROM project WHERE id = ? FOR UPDATE', [id]);
 		if (!found) throw new EditError('Unknown project');
 		await tx.query(
-			`UPDATE project SET name = ?, url = ?, experience_id = ?, featured = ?, cv_long_description = ?, kind = ?, year = ?,
-			status = ?, hosting = ?, snippet = ? WHERE id = ?`,
+			`UPDATE project SET name = ?, url = ?, experience_id = ?, featured = ?, cv_long_description = ?,
+			home_long_description = ?, page_long_description = ?, kind = ?, year = ?, status = ?, hosting = ?, snippet = ?
+			WHERE id = ?`,
 			[...columns, id]
 		);
 		projectId = id;

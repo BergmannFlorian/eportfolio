@@ -25,10 +25,14 @@ export interface ProjectSheet {
 	/** Short description, one paragraph per item (usually one) */
 	description: Localized[];
 	longDescription: Localized;
-	/** Description shown on the CV (the owner decides) */
-	cvDescription: 'short' | 'long';
+	/** Description shown on the CV, the home page and the projects page (the owner decides) */
+	cvDescription: DescriptionChoice;
+	homeDescription: DescriptionChoice;
+	pageDescription: DescriptionChoice;
 	highlights: Localized[];
 }
+
+export type DescriptionChoice = 'short' | 'long';
 
 export interface SheetTechnology {
 	name: string;

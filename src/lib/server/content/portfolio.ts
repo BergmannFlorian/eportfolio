@@ -88,6 +88,9 @@ export interface Project {
 	longDescription: string;
 	/** The CV shows the long description instead of the short one */
 	cvLongDescription: boolean;
+	/** Same choice for the home page and the projects page */
+	homeLongDescription: boolean;
+	pageLongDescription: boolean;
 	featured: boolean;
 	kind: ProjectKind | null;
 	year: number | null;
@@ -239,6 +242,8 @@ async function fetchPortfolio(locale: Locale): Promise<Portfolio> {
 			image_alt: string | null;
 			long_description: string | null;
 			cv_long_description: number;
+			home_long_description: number;
+			page_long_description: number;
 			featured: number;
 			kind: ProjectKind | null;
 			year: number | null;
@@ -248,7 +253,8 @@ async function fetchPortfolio(locale: Locale): Promise<Portfolio> {
 			position: number;
 		}>(
 			`SELECT p.id, p.experience_id, p.name, p.url, p.image, p.image_file, ${tr('image_alt')},
-				${tr('long_description')}, p.featured, p.cv_long_description, p.kind, p.year, p.status, p.hosting, p.snippet, p.position
+				${tr('long_description')}, p.featured, p.cv_long_description,
+				p.home_long_description, p.page_long_description, p.kind, p.year, p.status, p.hosting, p.snippet, p.position
 			FROM project p
 			LEFT JOIN project_i18n t ON t.project_id = p.id AND t.locale = ?
 			LEFT JOIN project_i18n b ON b.project_id = p.id AND b.locale = ?
@@ -283,6 +289,8 @@ async function fetchPortfolio(locale: Locale): Promise<Portfolio> {
 		imageAlt: p.image_alt ?? '',
 		longDescription: p.long_description ?? '',
 		cvLongDescription: bool(p.cv_long_description),
+		homeLongDescription: bool(p.home_long_description),
+		pageLongDescription: bool(p.page_long_description),
 		featured: bool(p.featured),
 		kind: p.kind,
 		year: p.year,

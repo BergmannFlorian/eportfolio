@@ -5,7 +5,7 @@
  */
 
 import { EDIT_LIMITS as MAX, PROJECT_KINDS, PROJECT_STATUSES, type ProjectEdit } from '#lib/content/edit.js';
-import type { ProjectSheet, ProposalDecision, ProposalList, ProposalView, SheetTechnology } from '#lib/content/proposal.js';
+import type { DescriptionChoice, ProjectSheet, ProposalDecision, ProposalList, ProposalView, SheetTechnology } from '#lib/content/proposal.js';
 import { baseLocale } from '#lib/paraglide/runtime.js';
 import { writeQuery, writeTransaction, type Transaction } from '#lib/server/db/index.js';
 import { readProject, saveProject } from '#lib/server/edit/projects.js';
@@ -27,8 +27,11 @@ export function parseSheet(value: unknown): ProjectSheet {
 	if (status !== '' && !PROJECT_STATUSES.includes(status as (typeof PROJECT_STATUSES)[number])) {
 		throw new EditError(`status: one of ${PROJECT_STATUSES.join(', ')} or ''`);
 	}
-	const cvDescription = input.cvDescription ?? 'short';
-	if (cvDescription !== 'short' && cvDescription !== 'long') throw new EditError("cvDescription: 'short' or 'long'");
+	const choice = (key: 'cvDescription' | 'homeDescription' | 'pageDescription'): DescriptionChoice => {
+		const value = input[key] ?? 'short';
+		if (value !== 'short' && value !== 'long') throw new EditError(`${key}: 'short' or 'long'`);
+		return value;
+	};
 	const employer = input.employer === null || input.employer === undefined ? '' : text(input.employer, MAX.organizationName, 'employer');
 
 	// Same names as the catalog whatever the case: keep the first spelling of each.
@@ -67,7 +70,9 @@ export function parseSheet(value: unknown): ProjectSheet {
 		technologies,
 		description: paragraphs('description', true),
 		longDescription: localizedText(input.longDescription ?? {}, MAX.longDescription, 'longDescription', false),
-		cvDescription,
+		cvDescription: choice('cvDescription'),
+		homeDescription: choice('homeDescription'),
+		pageDescription: choice('pageDescription'),
 		highlights: paragraphs('highlights', false)
 	};
 }
@@ -107,6 +112,8 @@ export async function sheetOf(id: number): Promise<{ sheet: ProjectSheet; experi
 			description: project.tasks,
 			longDescription: project.longDescription,
 			cvDescription: project.cvLongDescription ? 'long' : 'short',
+			homeDescription: project.homeLongDescription ? 'long' : 'short',
+			pageDescription: project.pageLongDescription ? 'long' : 'short',
 			highlights: project.details.map((detail) => detail.text)
 		}
 	};
@@ -360,6 +367,8 @@ export async function decide(id: number, decision: ProposalDecision): Promise<nu
 			tasks: sheet.description,
 			longDescription: { ...emptyLocalized(), ...sheet.longDescription },
 			cvLongDescription: sheet.cvDescription === 'long',
+			homeLongDescription: sheet.homeDescription === 'long',
+			pageLongDescription: sheet.pageDescription === 'long',
 			details: sheet.highlights.map((text) => ({ text, onCv: onCv.has(text.fr) })),
 			...(await technologyLinks(tx, sheet.technologies, newSkills))
 		};

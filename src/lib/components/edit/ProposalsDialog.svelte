@@ -137,7 +137,9 @@
 		{ key: 'longDescription', label: () => m.edit_project_long() },
 		{ key: 'highlights', label: () => m.edit_project_details() },
 		{ key: 'featured', label: () => m.edit_project_featured() },
-		{ key: 'cvDescription', label: () => m.edit_project_cv_description() }
+		{ key: 'cvDescription', label: () => m.edit_project_cv_description() },
+		{ key: 'homeDescription', label: () => `${m.edit_project_descriptions()} · ${m.edit_project_place_home()}` },
+		{ key: 'pageDescription', label: () => `${m.edit_project_descriptions()} · ${m.edit_project_place_page()}` }
 	];
 	const kinds: Record<string, () => string> = {
 		website: () => m.project_kind_website(),
@@ -172,7 +174,9 @@
 		if (key === 'featured') return value ? m.proposals_yes() : m.proposals_no();
 		if (key === 'kind') return kinds[String(value)]?.() ?? String(value);
 		if (key === 'status') return statuses[String(value)]?.() ?? String(value);
-		if (key === 'cvDescription') return value === 'long' ? m.edit_project_cv_long() : m.edit_project_cv_short();
+		if (key === 'cvDescription' || key === 'homeDescription' || key === 'pageDescription') {
+			return value === 'long' ? m.edit_project_cv_long() : m.edit_project_cv_short();
+		}
 		return String(value);
 	}
 </script>

@@ -72,6 +72,8 @@ const sheet = (change: Partial<ProjectSheet> = {}): ProjectSheet => ({
 	description: [{ fr: 'Un outil.', en: 'A tool.' }],
 	longDescription: { fr: '', en: '' },
 	cvDescription: 'short',
+	homeDescription: 'short',
+	pageDescription: 'short',
 	highlights: [{ fr: 'Rapide à lancer.', en: 'Quick to start.' }],
 	...change
 });

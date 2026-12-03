@@ -42,6 +42,8 @@ const valid = (): ProjectEdit => ({
 	tasks: [{ fr: 'Un outil', en: '' }],
 	longDescription: { fr: '', en: '' },
 	cvLongDescription: false,
+	homeLongDescription: false,
+	pageLongDescription: false,
 	details: [],
 	skillIds: [1],
 	skillVersions: {}
@@ -63,6 +65,8 @@ describe('project section', () => {
 			tasks: [{ fr: 'Application de test', en: 'Test app' }],
 			longDescription: { fr: '', en: '' },
 			cvLongDescription: false,
+			homeLongDescription: false,
+			pageLongDescription: false,
 			details: [{ text: { fr: 'Point clé', en: 'Highlight' }, onCv: true }],
 			skillIds: [1, 4],
 			skillVersions: { 1: '5' }
@@ -163,6 +167,35 @@ describe('project section', () => {
 		await writeSection('project', parseSection('project', { project: { ...side.project, cvLongDescription: true } }), 3);
 		clearContentCache();
 		expect((await getCV('en')).cv.personalProjects[0].description).toBe('Test app');
+	});
+
+	it('shows the description chosen for the home page and the projects page', async () => {
+		const long = { fr: 'Une description longue.', en: 'A long description.' };
+		// Long chosen but empty: the short one everywhere
+		await writeSection('project', parseSection('project', { project: { ...side.project, pageLongDescription: true } }), 3);
+		clearContentCache();
+		expect((await getPersonalProjects('en'))[0].description).toBe('Test app');
+
+		await writeSection(
+			'project',
+			parseSection('project', { project: { ...side.project, longDescription: long, pageLongDescription: true } }),
+			3
+		);
+		clearContentCache();
+		expect((await getPersonalProjects('en'))[0].description).toBe('A long description.');
+		// Each place has its own choice: the home page and the CV keep the short one
+		expect((await getHomeContent('en')).personalWorks[0].description).toBe('Test app');
+		expect((await getCV('en')).cv.personalProjects[0].description).toBe('Test app');
+
+		await writeSection(
+			'project',
+			parseSection('project', { project: { ...side.project, longDescription: long, homeLongDescription: true } }),
+			3
+		);
+		clearContentCache();
+		expect((await getHomeContent('en')).personalWorks[0].description).toBe('A long description.');
+		expect((await getPersonalProjects('en'))[0].description).toBe('Test app');
+		expect((await readSection('project', 3)).project).toMatchObject({ homeLongDescription: true, pageLongDescription: false });
 	});
 
 	it('lists the key points ticked for the CV under the description', async () => {

@@ -75,6 +75,11 @@ function technologies(
 	return { skills: list.map(({ name, version }) => skillLabel(name, version)), technologies: list };
 }
 
+/** The long description when chosen for that place and written, else the short one */
+function projectDescription(project: Portfolio['projects'][number], long: boolean): string {
+	return long && project.longDescription ? project.longDescription : project.tasks.join(' ');
+}
+
 function categoryCode(portfolio: Portfolio, categoryId: number): string | undefined {
 	return portfolio.categories.find((category) => category.id === categoryId)?.code;
 }
@@ -216,11 +221,7 @@ function toLegacyCV(portfolio: Portfolio): { cv: PublicCV; skills: SkillCatalog;
 			.map((project) => ({
 				name: project.name,
 				kind: project.kind ? kindLabels[project.kind] : null,
-				// The long description when chosen for the CV and written, else the short one
-				description:
-					project.cvLongDescription && project.longDescription
-						? project.longDescription
-						: project.tasks.join(' '),
+				description: projectDescription(project, project.cvLongDescription),
 				highlights: project.cvDetails,
 				// Technologies shown on the CV only (same order as project.skills)
 				skills: project.skills.filter((_, i) => shown.has(project.skillIds[i])),
@@ -371,7 +372,7 @@ export async function getPersonalProjects(locale: Locale): Promise<PersonalProje
 				kind: project.kind,
 				kindLabel,
 				name: project.name,
-				description: project.tasks.join(' '),
+				description: projectDescription(project, project.pageLongDescription),
 				skills: project.skills,
 				url: project.url,
 				domain: project.url ? displayUrl(project.url) : null,
@@ -489,7 +490,7 @@ export async function getHomeContent(locale: Locale): Promise<HomeContent> {
 				projectId: project.id,
 				name: project.name,
 				image: siteImage(project.imageFile, project.imageAlt),
-				description: project.tasks.join(' '),
+				description: projectDescription(project, project.homeLongDescription),
 				skills: project.skills,
 				url: project.url,
 				domain: project.url ? displayUrl(project.url) : null

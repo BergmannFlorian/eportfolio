@@ -37,8 +37,8 @@ Workflow:
 5. Talk to the owner in French. If something cannot be inferred from the project, ask before proposing. Never invent anything.
 
 Where a sheet is shown:
-- Projects page of the site: name, type, short description, technologies, a link when url is set, and "More info" with the highlights, snippet, year, status and hosting.
-- Home page: only when featured is true, with the short description.
+- Projects page of the site: name, type, the description chosen by pageDescription (short or long), technologies, a link when url is set, and "More info" with the highlights, snippet, year, status and hosting.
+- Home page: only when featured is true, with the description chosen by homeDescription (short or long).
 - Printable CV, "Personal projects" page: type, name, the description chosen by cvDescription (short or long), technologies and link.
 - CV skills: every technology appears in the CV skills table.
 - Public JSON API, used by the owner's mobile app.
@@ -49,7 +49,7 @@ Writing rules:
 - highlights: 3 to 6 items, one sentence each, about concrete features or technical choices that can be checked in the code. No superlatives nor marketing phrases.
 - French and English say the same thing. French has its accents and correct spelling ("1re", "2e", not "1ère", "2ème"); English is natural, not a word-for-word translation.
 - technologies: only the main ones, 3 to 7, ordered languages, then frameworks and libraries, then tools. name: the catalog name (list_skills), never with a version; otherwise the official name ("Node.js", "Vue.js", "WebSockets"). version: the major version used by this project ("7" for Symfony 7, "5" for Svelte 5) when written in the project (package.json, composer.json, lock files…), else ''. The project shows "Symfony 7", the CV skills table "Symfony".
-- featured and cvDescription are the owner's choices: for an update, copy them from get_project; for a new project, use featured: true and cvDescription: "short".
+- featured, cvDescription, homeDescription and pageDescription are the owner's choices: for an update, copy them from get_project; for a new project, use featured: true and "short" for the three descriptions.
 - Privacy: no credentials, keys, addresses nor names of people; no link to a private repository; no GitHub repository URL unless the owner asks for it.`;
 
 const localized = {
@@ -100,6 +100,8 @@ const SHEET_SCHEMA = {
 		},
 		longDescription: { ...localized, description: 'Optional long description; fr may be empty' },
 		cvDescription: { type: 'string', enum: ['short', 'long'], description: 'Description on the CV (owner choice)' },
+		homeDescription: { type: 'string', enum: ['short', 'long'], description: 'Description on the home page (owner choice)' },
+		pageDescription: { type: 'string', enum: ['short', 'long'], description: 'Description on the projects page (owner choice)' },
 		highlights: { type: 'array', items: localized, maxItems: 30 }
 	},
 	required: ['name', 'kind', 'technologies', 'description'],

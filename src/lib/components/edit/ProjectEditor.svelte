@@ -44,6 +44,13 @@
 
 	const emptyText = (): Localized => Object.fromEntries(locales.map((locale) => [locale, '']));
 
+	// Where the short or the long description is shown
+	const descriptionPlaces = [
+		{ key: 'homeLongDescription', label: () => m.edit_project_place_home() },
+		{ key: 'pageLongDescription', label: () => m.edit_project_place_page() },
+		{ key: 'cvLongDescription', label: () => m.edit_project_place_cv() }
+	] as const;
+
 	// Image: chosen here, saved through /admin/media once the project is saved
 	let choice = $state<ImageChoice | null>(null);
 	let replacing = $state(false);
@@ -199,25 +206,29 @@
 			rows={5}
 			required={false}
 		/>
-		<fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+		<!-- Short or long description, per place: one row each -->
+		<fieldset class="m-0 flex flex-col gap-1 border-0 p-0">
 			<legend class="pb-2 {LABEL}">
-				{m.edit_project_cv_description()} <span class={HINT}>{m.edit_project_cv_description_hint()}</span>
+				{m.edit_project_descriptions()} <span class={HINT}>{m.edit_project_cv_description_hint()}</span>
 			</legend>
-			<div class="flex flex-wrap gap-x-6 gap-y-1">
-				{#each [{ value: false, label: m.edit_project_cv_short() }, { value: true, label: m.edit_project_cv_long() }] as choice (choice.value)}
-					<label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px]">
-						<input
-							type="radio"
-							name="{uid}-cv-description"
-							value={choice.value}
-							checked={project.cvLongDescription === choice.value}
-							onchange={() => (project.cvLongDescription = choice.value)}
-							class="size-4.5 accent-accent"
-						/>
-						{choice.label}
-					</label>
-				{/each}
-			</div>
+			{#each descriptionPlaces as place (place.key)}
+				<div role="radiogroup" aria-label={place.label()} class="flex flex-wrap items-center gap-x-6">
+					<span class="w-32 text-[15px] text-fg-muted">{place.label()}</span>
+					{#each [{ value: false, label: m.edit_project_cv_short() }, { value: true, label: m.edit_project_cv_long() }] as choice (choice.value)}
+						<label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px]">
+							<input
+								type="radio"
+								name="{uid}-{place.key}"
+								value={choice.value}
+								checked={project[place.key] === choice.value}
+								onchange={() => (project[place.key] = choice.value)}
+								class="size-4.5 accent-accent"
+							/>
+							{choice.label}
+						</label>
+					{/each}
+				</div>
+			{/each}
 		</fieldset>
 
 		<SkillPicker

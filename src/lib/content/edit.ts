@@ -69,6 +69,10 @@ export interface ProjectEdit {
 	longDescription: Localized;
 	/** The CV shows the long description (when written) instead of the short one */
 	cvLongDescription: boolean;
+	/** Same choice for the home page card */
+	homeLongDescription: boolean;
+	/** Same choice for the projects page */
+	pageLongDescription: boolean;
 	/** Key points of the personal projects page */
 	details: ProjectDetail[];
 	skillIds: number[];
